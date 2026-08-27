@@ -78,17 +78,20 @@ class IdentificationResponse(BaseModel):
 
 class ReviewDecisionRequest(BaseModel):
     action: str = Field(..., description="'confirm' to link match, or 'register_new' to register new ID")
-    candidate_id: str = Field(..., description="Target candidate Zebra ID")
+    candidate_id: Optional[str] = Field(default=None, description="Target candidate Zebra ID")
+    zebra_id: Optional[str] = Field(default=None, description="Target candidate Zebra ID alias")
     z_hash_hex: Optional[str] = Field(default=None, description="Z-Hash hex string")
     species: Optional[str] = Field(default="Plains Zebra", description="Species name")
     image_path: Optional[str] = Field(default="", description="Path to sighting crop")
+    similarity_score: Optional[float] = Field(default=0.70, description="Similarity score")
     bbox: Optional[List[int]] = Field(default=None, description="Bounding box")
 
 
 class ReviewDecisionResponse(BaseModel):
-    status: str = Field(default="success", description="success / error")
+    status: str = Field(default="ok", description="Status code (ok / success)")
     action_taken: str = Field(..., description="confirm / register_new")
     assigned_id: str = Field(..., description="Assigned Zebra ID")
+    zebra_id: str = Field(..., description="Assigned Zebra ID alias")
     message: str = Field(..., description="User-facing status confirmation")
 
 

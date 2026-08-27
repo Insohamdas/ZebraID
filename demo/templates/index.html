@@ -2016,6 +2016,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: action,
+            candidate_id: ctx.individual_id,
             zebra_id: ctx.individual_id,
             z_hash_hex: ctx.z_hash_hex,
             species: ctx.species_name,
@@ -2026,7 +2027,8 @@
         });
 
         const data = await resp.json();
-        if (resp.ok && data.status === 'ok') {
+        if (resp.ok && (data.status === 'ok' || data.status === 'success')) {
+          const assignedId = data.zebra_id || data.assigned_id || ctx.individual_id;
           if (action === 'confirm') {
             reviewFeedback.style.background = 'rgba(16, 185, 129, 0.15)';
             reviewFeedback.style.color = '#10b981';
@@ -2041,16 +2043,16 @@
             statusBadge.textContent = 'MATCH VERIFIED';
             statusBadge.className = 'badge badge-emerald';
 
-            compBannerText.textContent = `HUMAN CONFIRMED MATCH — SIGHTING LINKED TO ${data.zebra_id}`;
+            compBannerText.textContent = `HUMAN CONFIRMED MATCH — SIGHTING LINKED TO ${assignedId}`;
             compBox.style.borderColor = 'rgba(16, 185, 129, 0.3)';
           } else {
             reviewFeedback.style.background = 'rgba(59, 130, 246, 0.15)';
             reviewFeedback.style.color = '#60a5fa';
             reviewFeedback.innerHTML = `<i data-lucide="check-circle" style="width:14px;vertical-align:-2px;"></i> ${data.message}`;
 
-            resIdEl.textContent = data.zebra_id;
-            sightingBadge.textContent = data.zebra_id + ' (Field Photo)';
-            refBadge.textContent = data.zebra_id + ' (Enrolled)';
+            resIdEl.textContent = assignedId;
+            sightingBadge.textContent = assignedId + ' (Field Photo)';
+            refBadge.textContent = assignedId + ' (Enrolled)';
 
             resBucketEl.textContent = 'NEW INDIVIDUAL (REGISTERED)';
             resBucketEl.className = 'badge';
@@ -2061,22 +2063,32 @@
             statusBadge.textContent = 'NEW INDIVIDUAL';
             statusBadge.className = 'badge';
 
-            compBannerText.textContent = `NEW INDIVIDUAL REGISTRATION — ENROLLED AS ${data.zebra_id} IN DATABASE`;
+            compBannerText.textContent = `NEW INDIVIDUAL REGISTRATION — ENROLLED AS ${assignedId} IN DATABASE`;
             compBox.style.borderColor = 'rgba(59, 130, 246, 0.3)';
           }
-          logConsole(`✓ Biologist review action '${action}' saved to registry for ${data.zebra_id}.`);
+          logConsole(`✓ Biologist review action '${action}' saved to registry for ${assignedId}.`);
           lucide.createIcons();
           if (typeof loadRegistry === 'function') loadRegistry();
         } else {
+          let errText = 'Failed to submit decision';
+          if (data && data.detail) {
+            if (typeof data.detail === 'string') {
+              errText = data.detail;
+            } else if (Array.isArray(data.detail)) {
+              errText = data.detail.map(d => d.msg || JSON.stringify(d)).join(', ');
+            } else {
+              errText = JSON.stringify(data.detail);
+            }
+          }
           reviewFeedback.style.background = 'rgba(239, 68, 68, 0.15)';
           reviewFeedback.style.color = '#ef4444';
-          reviewFeedback.textContent = 'Error: ' + (data.detail || 'Failed to submit decision');
+          reviewFeedback.textContent = 'Error: ' + errText;
           if (reviewBtnGroup) reviewBtnGroup.style.display = 'flex';
         }
       } catch (err) {
         reviewFeedback.style.background = 'rgba(239, 68, 68, 0.15)';
         reviewFeedback.style.color = '#ef4444';
-        reviewFeedback.textContent = 'Network error: ' + err.message;
+        reviewFeedback.textContent = 'Network error: ' + (err.message || 'Connection failed');
         if (reviewBtnGroup) reviewBtnGroup.style.display = 'flex';
       }
     }

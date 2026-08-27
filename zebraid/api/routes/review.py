@@ -32,19 +32,22 @@ async def resolve_review_decision(
             detail="Registry database is unavailable",
         )
 
+    target_id = req.candidate_id or req.zebra_id or "ZEB-0001"
+
     if req.action == "confirm":
         rec = engine.registry.confirm_review_match(
-            zebra_id=req.candidate_id,
-            similarity_score=0.70,
+            zebra_id=target_id,
+            similarity_score=req.similarity_score or 0.70,
             image_path=req.image_path,
             bbox=req.bbox,
         )
-        logger.info(f"Biologist confirmed sighting match for {req.candidate_id}")
+        logger.info(f"Biologist confirmed sighting match for {target_id}")
         return ReviewDecisionResponse(
-            status="success",
+            status="ok",
             action_taken="confirm",
-            assigned_id=req.candidate_id,
-            message=f"Verified and linked sighting to {req.candidate_id}.",
+            assigned_id=target_id,
+            zebra_id=target_id,
+            message=f"Verified and linked sighting to {target_id}.",
         )
 
     elif req.action == "register_new":
@@ -62,9 +65,10 @@ async def resolve_review_decision(
         )
         logger.info(f"Biologist enrolled new individual: {new_id}")
         return ReviewDecisionResponse(
-            status="success",
+            status="ok",
             action_taken="register_new",
             assigned_id=new_id,
+            zebra_id=new_id,
             message=f"Successfully enrolled new individual {new_id} in registry.",
         )
 
