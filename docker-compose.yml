@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  # ── ZebraID Web UI & Coordinator Gateway ─────────────────────────────────────
+  coordinator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zebraid-coordinator
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - ORG_A_URL=http://orga:8001
+      - ORG_B_URL=http://orgb:8002
+      - ZEBRAID_CONFIRM_THRESHOLD=0.68
+      - ZEBRAID_REVIEW_THRESHOLD=0.58
+    volumes:
+      - zebraid-data:/app/checkpoints
+      - zebraid-results:/app/results
+    depends_on:
+      - orga
+      - orgb
+    networks:
+      - zebraid-net
+
+  # ── Organization A Shard (Tanzania / Park A) ────────────────────────────────
+  orga:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zebraid-orga
+    restart: unless-stopped
+    command: ["uvicorn", "zebraid.federation.org_service:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    environment:
+      - ORG_ID=OrgA
+      - AUDIT_DB_PATH=results/audit_log.sqlite
+    volumes:
+      - zebraid-data:/app/checkpoints
+      - zebraid-results:/app/results
+    networks:
+      - zebraid-net
+
+  # ── Organization B Shard (Kenya / Park B - Partner) ─────────────────────────
+  orgb:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zebraid-orgb
+    restart: unless-stopped
+    command: ["uvicorn", "zebraid.federation.org_service:create_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]
+    ports:
+      - "8002:8002"
+    environment:
+      - ORG_ID=OrgB
+      - AUDIT_DB_PATH=results/audit_log.sqlite
+    volumes:
+      - zebraid-data:/app/checkpoints
+      - zebraid-results:/app/results
+    networks:
+      - zebraid-net
+
+networks:
+  zebraid-net:
+    driver: bridge
+
+volumes:
+  zebraid-data:
+    driver: local
+  zebraid-results:
+    driver: local
