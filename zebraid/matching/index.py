@@ -402,9 +402,17 @@ class ZebraRegistry:
             faiss.write_index_binary(self._index, str(self.index_path))
 
     def _generate_next_zebra_id(self) -> str:
-        row = self._db.execute("SELECT COUNT(*) FROM zebra_registry").fetchone()
-        count = (row[0] if row else 0) + 1
-        return f"ZEB-{count:04d}"
+        rows = self._db.execute("SELECT zebra_id FROM zebra_registry").fetchall()
+        max_num = 0
+        for (zid,) in rows:
+            if zid and zid.startswith("ZEB-"):
+                try:
+                    num = int(zid.split("-")[1])
+                    if num > max_num:
+                        max_num = num
+                except (IndexError, ValueError):
+                    pass
+        return f"ZEB-{max_num + 1:04d}"
 
     def search(self, query_z_hash: bytes) -> MatchResult:
         t0 = time.perf_counter()

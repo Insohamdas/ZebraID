@@ -863,15 +863,18 @@
       display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px;
     }
     .history-item {
-      width: 52px; height: 52px; border-radius: 8px; overflow: hidden;
+      width: 58px; height: 58px; border-radius: 8px; overflow: hidden;
       border: 2px solid transparent; cursor: pointer; flex-shrink: 0;
       transition: all 0.2s; position: relative; background: #0f172a;
     }
     .history-item.active { border-color: var(--accent); }
     .history-item img { width: 100%; height: 100%; object-fit: cover; }
     .history-tag {
-      position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.8);
-      font-size: 9px; font-weight: 700; color: #38bdf8; padding: 1px 3px; border-radius: 3px;
+      position: absolute; bottom: 2px; left: 2px; right: 2px;
+      background: rgba(0, 0, 0, 0.88);
+      font-size: 9px; font-weight: 700; color: #38bdf8; padding: 1px 2px; border-radius: 3px;
+      text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      letter-spacing: -0.2px;
     }
 
     /* Accordion Details */
@@ -2044,6 +2047,12 @@
         const data = await resp.json();
         if (resp.ok && (data.status === 'ok' || data.status === 'success')) {
           const assignedId = data.zebra_id || data.assigned_id || ctx.individual_id;
+          
+          // 1. Update active card labels & badges
+          resIdEl.textContent = assignedId;
+          document.getElementById('dtlZebraId').textContent = assignedId;
+          document.getElementById('dtlMatchStatus').textContent = action === 'confirm' ? 'CONFIRMED' : 'NEW_REGISTRATION';
+
           if (action === 'confirm') {
             reviewFeedback.style.background = 'rgba(16, 185, 129, 0.15)';
             reviewFeedback.style.color = '#10b981';
@@ -2058,6 +2067,9 @@
             statusBadge.textContent = 'MATCH VERIFIED';
             statusBadge.className = 'badge badge-emerald';
 
+            sightingBadge.textContent = assignedId;
+            refBadge.textContent = assignedId;
+
             compBannerText.textContent = `HUMAN CONFIRMED MATCH — SIGHTING LINKED TO ${assignedId}`;
             compBox.style.borderColor = 'rgba(16, 185, 129, 0.3)';
           } else {
@@ -2065,9 +2077,8 @@
             reviewFeedback.style.color = '#60a5fa';
             reviewFeedback.innerHTML = `<i data-lucide="check-circle" style="width:14px;vertical-align:-2px;"></i> ${data.message}`;
 
-            resIdEl.textContent = assignedId;
-            sightingBadge.textContent = assignedId + ' (Field Photo)';
-            refBadge.textContent = assignedId + ' (Enrolled)';
+            sightingBadge.textContent = assignedId;
+            refBadge.textContent = assignedId;
 
             resBucketEl.textContent = 'NEW INDIVIDUAL (REGISTERED)';
             resBucketEl.className = 'badge';
@@ -2081,6 +2092,25 @@
             compBannerText.textContent = `NEW INDIVIDUAL REGISTRATION — ENROLLED AS ${assignedId} IN DATABASE`;
             compBox.style.borderColor = 'rgba(59, 130, 246, 0.3)';
           }
+
+          // 2. Synchronize session history thumbnail & data
+          if (sessionSightings && sessionSightings.length > 0) {
+            sessionSightings[0].id = assignedId;
+            if (sessionSightings[0].data && sessionSightings[0].data.detections && sessionSightings[0].data.detections[0]) {
+              sessionSightings[0].data.detections[0].individual_id = assignedId;
+              sessionSightings[0].data.detections[0].zebra_id = assignedId;
+              sessionSightings[0].data.detections[0].match_status = action === 'confirm' ? 'CONFIRMED' : 'NEW_REGISTRATION';
+            }
+            renderHistoryGrid();
+          }
+
+          // 3. Synchronize report export state
+          if (window._lastDetections && window._lastDetections.length > 0) {
+            window._lastDetections[0].individual_id = assignedId;
+            window._lastDetections[0].zebra_id = assignedId;
+            window._lastDetections[0].match_status = action === 'confirm' ? 'CONFIRMED' : 'NEW_REGISTRATION';
+          }
+
           logConsole(`✓ Biologist review action '${action}' saved to registry for ${assignedId}.`);
           lucide.createIcons();
           if (typeof loadRegistry === 'function') loadRegistry();
