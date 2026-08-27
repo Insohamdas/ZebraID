@@ -40,19 +40,19 @@ class ZebraConfig:
     )
 
     # Biometric Verification Thresholds (3-Tier Architecture)
-    # Tier 1: Auto-Confirmed Match (>= 0.65 / <= 89 differing bits)
+    # Tier 1: Auto-Confirmed Match (>= 0.68 / <= 81 differing bits)
     confirm_threshold: float = field(
         default_factory=lambda: float(
-            os.getenv("ZEBRAID_CONFIRM_THRESHOLD", "0.65")
+            os.getenv("ZEBRAID_CONFIRM_THRESHOLD", "0.68")
         )
     )
-    # Tier 2: Needs Human Review (0.55 - 0.64 / 90 - 115 differing bits)
+    # Tier 2: Needs Human Review (0.58 - 0.67 / 82 - 107 differing bits)
     review_threshold: float = field(
         default_factory=lambda: float(
-            os.getenv("ZEBRAID_REVIEW_THRESHOLD", "0.55")
+            os.getenv("ZEBRAID_REVIEW_THRESHOLD", "0.58")
         )
     )
-    # Tier 3: New Individual Registration (< 0.55 / >= 116 differing bits)
+    # Tier 3: New Individual Registration (< 0.58 / >= 108 differing bits)
 
     # Object Detection Confidence
     detector_confidence_threshold: float = field(

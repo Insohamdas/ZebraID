@@ -1334,17 +1334,17 @@
           </div>
         </div>
 
-        <!-- Human Review Action Box (Interactive for 58% - 74% ambiguous matches) -->
+        <!-- Human Review Action Box (Interactive for 58% - 67% ambiguous matches) -->
         <div id="reviewActionBox" class="review-action-box" style="display: none; margin-top: 14px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 14px 16px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #f59e0b;">
               <i data-lucide="alert-triangle" style="width: 16px; height: 16px;"></i>
               <span>Human Biologist Verification Required</span>
             </div>
-            <span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b; border-color: rgba(245, 158, 11, 0.4); font-size: 11px;">EDGE CASE (58% – 74%)</span>
+            <span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b; border-color: rgba(245, 158, 11, 0.4); font-size: 11px;">AMBIGUOUS SIGHTING (58% – 67%)</span>
           </div>
           <p style="font-size: 12px; color: var(--text-secondary); margin: 0 0 12px 0; line-height: 1.5;">
-            The AI similarity is in the ambiguous candidate zone. The field photo partially resembles enrolled reference <strong id="reviewCandidateId" style="color: var(--text-primary);">ZEB-0002</strong> with <strong id="reviewBitsDiff" style="color: var(--text-primary);">103 bits difference</strong>. Please inspect the visual stripe patterns above and choose an action:
+            The AI similarity is in the borderline candidate zone. The field photo partially resembles enrolled reference <strong id="reviewCandidateId" style="color: var(--text-primary);">ZEB-0002</strong> with <strong id="reviewBitsDiff" style="color: var(--text-primary);">103 bits difference</strong>. Please inspect the visual stripe patterns above and choose an action:
           </p>
           <div id="reviewBtnGroup" style="display: flex; gap: 10px; flex-wrap: wrap;">
             <button id="btnConfirmMatch" class="btn" style="background: #10b981; color: white; border: none; font-size: 12px; padding: 8px 16px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;" onclick="submitReviewDecision('confirm')">
@@ -1436,7 +1436,7 @@
             <tr><td>Individual Zebra ID</td><td id="dtlZebraId">ZEB-0001</td></tr>
             <tr><td>Match Status</td><td id="dtlMatchStatus">CONFIRMED</td></tr>
             <tr><td>Distance Metric</td><td>Hamming Distance (faiss.IndexBinaryFlat)</td></tr>
-            <tr><td>Matching Threshold</td><td>0.565 (111 / 256 bits)</td></tr>
+            <tr><td>Matching Threshold</td><td>0.580 (Review) / 0.680 (Auto-Confirm)</td></tr>
             <tr><td>Embedding Dimension</td><td>512 float32 (L2 normalized)</td></tr>
             <tr><td>Quantization Hash</td><td>256-bit Z-Hash (32 bytes)</td></tr>
             <tr><td>Backbone Model</td><td>MegaDescriptor-L-384 (Seed 43)</td></tr>

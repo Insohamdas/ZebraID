@@ -305,8 +305,8 @@ class ZebraRegistry:
         db_path: str | Path = "checkpoints/registry.db",
         index_path: str | Path = "checkpoints/registry.index",
         code_size_bytes: int = 32,
-        confidence_threshold: float = 0.65,
-        review_threshold: float = 0.55,
+        confidence_threshold: float = 0.68,
+        review_threshold: float = 0.58,
         top_k: int = 15,
     ) -> None:
 
