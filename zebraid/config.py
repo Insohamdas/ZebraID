@@ -30,7 +30,7 @@ class ZebraConfig:
         default_factory=lambda: os.getenv("ZEBRAID_HOST", "0.0.0.0")
     )
     port: int = field(
-        default_factory=lambda: int(os.getenv("ZEBRAID_PORT", "8000"))
+        default_factory=lambda: int(os.getenv("PORT", os.getenv("ZEBRAID_PORT", "7860")))
     )
     org_a_url: str = field(
         default_factory=lambda: os.getenv("ORG_A_URL", "http://localhost:8001")
