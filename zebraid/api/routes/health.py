@@ -15,6 +15,7 @@ router = APIRouter(tags=["System & Telemetry"])
 
 
 @router.get("/health", response_model=HealthResponse, summary="System Health & Status")
+@router.get("/healthz", response_model=HealthResponse, summary="Health Probe (Kubernetes & Render)", include_in_schema=False)
 async def health_check(engine: BiometricEngine = Depends(get_engine)) -> HealthResponse:
     """
     Returns real-time system status, device hardware acceleration,
