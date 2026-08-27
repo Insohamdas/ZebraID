@@ -1857,7 +1857,7 @@
       if (detailsAccordion) detailsAccordion.style.display = 'flex';
       if (exportReportBtn) exportReportBtn.style.display = 'block';
 
-      window._lastDetections = detections;
+      window._lastDetections = data.detections || [];
 
       if (det) {
         const isNew = det.is_new || det.match_status === 'NEW_REGISTRATION';
