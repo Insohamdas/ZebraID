@@ -305,9 +305,9 @@ class ZebraRegistry:
         db_path: str | Path = "checkpoints/registry.db",
         index_path: str | Path = "checkpoints/registry.index",
         code_size_bytes: int = 32,
-        confidence_threshold: float = 0.75,
-        review_threshold: float = 0.58,
-        top_k: int = 5,
+        confidence_threshold: float = 0.65,
+        review_threshold: float = 0.55,
+        top_k: int = 15,
     ) -> None:
 
         self.db_path = Path(db_path)
@@ -417,12 +417,12 @@ class ZebraRegistry:
             )
 
         code = np.frombuffer(query_z_hash, dtype=np.uint8).reshape(1, -1)
-        k = min(self.top_k, self._index.ntotal)
+        k = min(max(self.top_k, 15), self._index.ntotal)
         distances, faiss_ids = self._index.search(code, k)
         query_time_ms = (time.perf_counter() - t0) * 1000
 
         max_hamming = float(self.n_bits)
-        candidates = []
+        unique_candidates = {}
         for rank, (dist, fid) in enumerate(zip(distances[0].tolist(), faiss_ids[0].tolist())):
             if fid < 0:
                 continue
@@ -437,25 +437,32 @@ class ZebraRegistry:
                 (fid,),
             ).fetchone()
             if row:
-                candidates.append({
-                    "zebra_id": row[0],
-                    "record_id": row[0],
-                    "individual_name": row[1] or row[0],
-                    "species": row[2],
-                    "observation_count": row[3],
-                    "first_seen": row[4],
-                    "last_seen": row[5],
-                    "score": round(similarity, 4),
-                    "hamming_distance": int(dist),
-                    "rank": rank + 1,
-                })
+                zid = row[0]
+                if zid not in unique_candidates or similarity > unique_candidates[zid]["score"]:
+                    unique_candidates[zid] = {
+                        "zebra_id": zid,
+                        "record_id": zid,
+                        "individual_name": row[1] or zid,
+                        "species": row[2],
+                        "observation_count": row[3],
+                        "first_seen": row[4],
+                        "last_seen": row[5],
+                        "score": round(similarity, 4),
+                        "hamming_distance": int(dist),
+                    }
+
+        candidates = sorted(list(unique_candidates.values()), key=lambda c: c["score"], reverse=True)
+        for r, c in enumerate(candidates, start=1):
+            c["rank"] = r
 
         if not candidates:
             status = MatchStatus.NO_MATCH
         elif candidates[0]["score"] >= self.confidence_threshold:
             status = MatchStatus.CONFIRMED
-        else:
+        elif candidates[0]["score"] >= self.review_threshold:
             status = MatchStatus.NEEDS_REVIEW
+        else:
+            status = MatchStatus.NO_MATCH
 
         return MatchResult(
             status=status,
@@ -544,10 +551,10 @@ class ZebraRegistry:
         extra: Optional[dict] = None,
     ) -> dict:
         """
-        Identify a zebra by Z-Hash using a 3-tier biometric decision model:
-          - Score >= confidence_threshold (0.75): STRONG_MATCH (Auto-confirmed, updates sighting)
-          - review_threshold (0.58) <= Score < confidence_threshold (0.75): AMBIGUOUS_MATCH (NEEDS_REVIEW)
-          - Score < review_threshold (0.58) or empty DB: NEW_INDIVIDUAL (Auto-registers new ZEB-XXXX)
+        Identify a zebra by Z-Hash using an accurate 3-tier biometric decision model:
+          - Score >= confidence_threshold (0.65): STRONG_MATCH (Auto-confirmed, updates sighting & adds vector exemplar)
+          - review_threshold (0.55) <= Score < confidence_threshold (0.65): AMBIGUOUS_MATCH (NEEDS_REVIEW)
+          - Score < review_threshold (0.55) or empty DB: NEW_INDIVIDUAL (Auto-registers new ZEB-XXXX)
         """
         search_res = self.search(z_hash)
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -571,7 +578,17 @@ class ZebraRegistry:
                 """,
                 (matched_id, now, top["score"], image_path, json.dumps(bbox)),
             )
+
+            # Online Multi-Exemplar Learning: Add confirmed vector to FAISS gallery
+            code = np.frombuffer(z_hash, dtype=np.uint8).reshape(1, -1)
+            faiss_id = self._index.ntotal
+            self._index.add(code)
+            self._db.execute(
+                "INSERT INTO gallery_mapping (faiss_id, zebra_id) VALUES (?, ?)",
+                (faiss_id, matched_id),
+            )
             self._db.commit()
+            self._save_index()
 
             updated = self._db.execute(
                 "SELECT observation_count, first_seen, last_seen, species, individual_name FROM zebra_registry WHERE zebra_id = ?",
@@ -653,8 +670,9 @@ class ZebraRegistry:
         similarity_score: float = 1.0,
         image_path: Optional[str] = None,
         bbox: Optional[list] = None,
+        z_hash: Optional[bytes] = None,
     ) -> dict:
-        """Explicitly confirm an ambiguous match from human review."""
+        """Explicitly confirm an ambiguous match from human review and add exemplar vector."""
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self._db.execute(
             """
@@ -671,6 +689,17 @@ class ZebraRegistry:
             """,
             (zebra_id, now, similarity_score, image_path, json.dumps(bbox)),
         )
+
+        if z_hash and len(z_hash) == self.code_size_bytes:
+            code = np.frombuffer(z_hash, dtype=np.uint8).reshape(1, -1)
+            faiss_id = self._index.ntotal
+            self._index.add(code)
+            self._db.execute(
+                "INSERT INTO gallery_mapping (faiss_id, zebra_id) VALUES (?, ?)",
+                (faiss_id, zebra_id),
+            )
+            self._save_index()
+
         self._db.commit()
         return self.get_zebra(zebra_id)
 

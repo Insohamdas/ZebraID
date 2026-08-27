@@ -35,11 +35,13 @@ async def resolve_review_decision(
     target_id = req.candidate_id or req.zebra_id or "ZEB-0001"
 
     if req.action == "confirm":
+        z_bytes = bytes.fromhex(req.z_hash_hex) if req.z_hash_hex else None
         rec = engine.registry.confirm_review_match(
             zebra_id=target_id,
             similarity_score=req.similarity_score or 0.70,
             image_path=req.image_path,
             bbox=req.bbox,
+            z_hash=z_bytes,
         )
         logger.info(f"Biologist confirmed sighting match for {target_id}")
         return ReviewDecisionResponse(

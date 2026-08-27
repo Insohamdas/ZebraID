@@ -111,6 +111,15 @@
     a { color: var(--accent-text); text-decoration: none; transition: color 0.2s; }
     a:hover { color: var(--accent); }
 
+    /* ── ICON ALIGNMENT & NORMALIZATION ── */
+    svg.lucide, i[data-lucide] {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      vertical-align: middle !important;
+      flex-shrink: 0;
+    }
+
     /* ── VIEW SYSTEM ── */
     .view { display: none; opacity: 0; transition: opacity 0.4s ease; }
     .view.active { display: block; opacity: 1; }
@@ -1363,9 +1372,9 @@
 
         <!-- Stripe Feature Overlay -->
         <div class="heatmap-box" id="heatmapBox" style="display: none;">
-          <div style="font-size: 12px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">
-            <i data-lucide="flame" style="width:14px; vertical-align: -2px; margin-right: 4px; color: var(--accent);"></i>
-            Stripe Feature Activation Overlay (MegaDescriptor Attention)
+          <div style="font-size: 12px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <i data-lucide="scan" style="width: 14px; height: 14px; color: var(--accent);"></i>
+            <span>Stripe Feature Activation Overlay (MegaDescriptor Attention)</span>
           </div>
           <img id="heatmapImg" class="heatmap-img" src="" alt="Stripe Heatmap">
         </div>
@@ -1373,12 +1382,12 @@
         <!-- Z-Hash Payload & Copy Button -->
         <div class="zhash-container" id="zhashContainer">
           <div class="zhash-header">
-            <div class="zhash-title">
-              <i data-lucide="lock" style="width:14px; color: var(--accent);"></i>
-              Z-Hash Anonymized Payload (256-bit / 32 Bytes)
+            <div class="zhash-title" style="display: flex; align-items: center; gap: 6px;">
+              <i data-lucide="shield-check" style="width: 14px; height: 14px; color: var(--accent);"></i>
+              <span>Z-Hash Anonymized Payload (256-bit / 32 Bytes)</span>
             </div>
             <button class="copy-btn" id="copyZHashBtn" onclick="copyZHash()">
-              <i data-lucide="copy" style="width:12px;"></i> Copy Z-Hash
+              <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy Z-Hash
             </button>
           </div>
           <div class="zhash-payload" id="zhashHex" style="font-size: 11px; word-break: break-all; color: #38bdf8;">
@@ -1416,8 +1425,11 @@
 
         <!-- Expandable Match Details Accordion -->
         <div class="accordion-toggle" id="detailsAccordion" onclick="toggleDetailsAccordion()">
-          <span><i data-lucide="sliders" style="width:14px; vertical-align: -2px; margin-right: 6px;"></i> Match Details & Technical Pipeline Parameters</span>
-          <i data-lucide="chevron-down" id="accordionChevron" style="width:14px;"></i>
+          <span style="display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="sliders-horizontal" style="width: 14px; height: 14px; color: var(--text-secondary);"></i>
+            <span>Match Details & Technical Pipeline Parameters</span>
+          </span>
+          <i data-lucide="chevron-down" id="accordionChevron" style="width: 14px; height: 14px;"></i>
         </div>
         <div class="accordion-content" id="detailsContent">
           <table class="details-table">
@@ -1434,8 +1446,9 @@
         </div>
 
         <!-- Report Export -->
-        <button id="exportReportBtn" class="btn-outline" style="width:100%; margin-top: 10px;" onclick="generatePdfReport()">
-          <i data-lucide="file-text" style="width:14px;"></i> Export Sighting Report (PDF)
+        <button id="exportReportBtn" class="btn-outline" style="width: 100%; margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600;" onclick="generatePdfReport()">
+          <i data-lucide="file-down" style="width: 15px; height: 15px;"></i>
+          <span>Export Sighting Report (PDF)</span>
         </button>
       </div>
 
