@@ -49,11 +49,16 @@ class BiometricEngine:
         self._is_initialized = False
 
     def initialize(self) -> None:
-        """Initializes all models and database connections."""
+        """Initializes models and database connections with memory optimization."""
         if self._is_initialized:
             return
 
+        import gc
         logger.info(f"Initializing Biometric Engine on {self.device}...")
+
+        # Limit CPU threads to prevent memory explosion on cloud instances
+        if self.device.type == "cpu":
+            torch.set_num_threads(1)
 
         # 1. Registry & FAISS Vector Index
         self.registry = ZebraRegistry(
@@ -62,12 +67,21 @@ class BiometricEngine:
             code_size_bytes=32,
             confidence_threshold=settings.confirm_threshold,
             review_threshold=settings.review_threshold,
-            top_k=5,
+            top_k=15,
         )
 
         # 2. Zebra Detector & Species Classifier
-        self.detector = ZebraDetector(confidence_threshold=settings.detector_confidence_threshold, device=self.device)
-        self.species_classifier = SpeciesClassifier(device=self.device)
+        try:
+            self.detector = ZebraDetector(confidence_threshold=settings.detector_confidence_threshold, device=self.device)
+        except Exception as e:
+            logger.warning(f"Could not load detector: {e}")
+            self.detector = None
+
+        try:
+            self.species_classifier = SpeciesClassifier(device=self.device)
+        except Exception as e:
+            logger.warning(f"Could not load species classifier: {e}")
+            self.species_classifier = None
 
         # 3. Visualization & Geo Trackers
         self.heatmap_generator = StripeHeatmapGenerator()
@@ -111,10 +125,14 @@ class BiometricEngine:
                 logger.warning(f"MegaDescriptor weights not found ({exc}), using CPU fallback backbone")
                 self.model = None
 
+        gc.collect()
         self._is_initialized = True
 
     def run_inference(self, pil_image: Image.Image) -> np.ndarray:
         """Extracts 512-dim L2-normalized embedding from image."""
+        if not self._is_initialized:
+            self.initialize()
+
         if self.model is not None:
             tensor = self.eval_transform(pil_image).unsqueeze(0).to(self.device)
             with torch.no_grad():
@@ -146,9 +164,8 @@ class BiometricEngine:
         return bytes(packed[:32])
 
 
-# Eagerly initialized engine singleton
+# Engine singleton (lazy initialized via lifespan / dependency)
 engine = BiometricEngine()
-engine.initialize()
 
 
 def get_engine() -> BiometricEngine:
