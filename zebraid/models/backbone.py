@@ -14,6 +14,11 @@ The ZHashEncoder (zebraid/models/zhash.py) then compresses these to binary codes
 
 from __future__ import annotations
 
+import os
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
+from pathlib import Path
 from typing import Optional
 
 import torch
@@ -54,36 +59,38 @@ class ZebraEmbedder(nn.Module):
 
         # ── Load backbone ────────────────────────────────────────────────────
         if backbone_name == "megadescriptor":
-            # MegaDescriptor is distributed as a timm-compatible model on HuggingFace
-            print("Loading MegaDescriptor model...", flush=True)
-            try:
-                if timm is None:
-                    raise ImportError("timm module not installed")
+            if timm is None:
+                raise ImportError("timm module is required for MegaDescriptor backbone.")
+            
+            # If pretrained=False (e.g. for checkpoint loading or offline mode),
+            # instantiate the local Swin-Large architecture directly without querying HF Hub.
+            if not pretrained:
                 self.backbone = timm.create_model(
-                    MEGADESCRIPTOR_MODEL_ID,
-                    pretrained=pretrained,
-                    num_classes=0,      # remove classification head; use feature output
+                    "swin_large_patch4_window12_384",
+                    pretrained=False,
+                    num_classes=0,
                 )
-                print("MegaDescriptor loaded.", flush=True)
-            except Exception as e:
-                # Network or HF hub issues can cause timm to fail. Fall back to a
-                # lightweight local backbone (ResNet50 from torchvision) to allow
-                # training to proceed in restricted/offline environments.
-                print(f"Warning: failed to load MegaDescriptor via timm ({e}); falling back to local ResNet50.", flush=True)
+            else:
                 try:
-                    import torchvision.models as tv
-                    local = tv.resnet50(weights=None)
-                    # Replace classification head with identity to get features
-                    in_feat = local.fc.in_features
-                    local.fc = nn.Identity()
-                    # Mimic timm's num_features attribute
-                    local.num_features = in_feat
-                    self.backbone = local
-                    print("Fallback ResNet50 loaded.", flush=True)
-                except Exception as e2:
-                    raise RuntimeError(f"Failed to load fallback backbone: {e2}") from e2
+                    self.backbone = timm.create_model(
+                        MEGADESCRIPTOR_MODEL_ID,
+                        pretrained=True,
+                        num_classes=0,
+                    )
+                except Exception as e:
+                    # If network is unavailable, fall back to offline Swin-Large architecture
+                    try:
+                        self.backbone = timm.create_model(
+                            "swin_large_patch4_window12_384",
+                            pretrained=False,
+                            num_classes=0,
+                        )
+                    except Exception as e2:
+                        raise RuntimeError(f"Failed to create MegaDescriptor backbone: {e2}") from e2
             backbone_out_dim = self.backbone.num_features
         elif backbone_name == "resnet50":
+            if timm is None:
+                raise ImportError("timm module is required for resnet50 backbone.")
             self.backbone = timm.create_model(
                 RESNET50_MODEL_ID,
                 pretrained=pretrained,
@@ -113,6 +120,10 @@ class ZebraEmbedder(nn.Module):
         Returns:
             L2-normalized embedding of shape (B, embedding_dim).
         """
+        device = next(self.parameters()).device
+        if x.device != device:
+            x = x.to(device)
+
         # Chunked forward pass to prevent OOM on large batches when backbone is frozen
         chunk_size = 32
         if x.size(0) > chunk_size and not next(self.backbone.parameters()).requires_grad:
@@ -126,6 +137,56 @@ class ZebraEmbedder(nn.Module):
     def get_embedding(self, x: torch.Tensor) -> torch.Tensor:
         """Alias for forward — used in inference scripts."""
         return self.forward(x)
+
+    @classmethod
+    def load_from_checkpoint(
+        cls,
+        checkpoint_path: str | Path,
+        device: Optional[torch.device] = None,
+    ) -> "ZebraEmbedder":
+        """
+        Load a trained ZebraEmbedder checkpoint safely.
+        """
+        checkpoint_path = Path(checkpoint_path)
+        if not checkpoint_path.exists():
+            raise FileNotFoundError(f"Checkpoint not found at: {checkpoint_path}")
+
+        if device is None:
+            device = get_default_device()
+
+        raw_ckpt = torch.load(str(checkpoint_path), map_location=device, weights_only=False)
+        state_dict = raw_ckpt["model"] if isinstance(raw_ckpt, dict) and "model" in raw_ckpt else raw_ckpt
+        
+        # Read embedding dimension from projector output layer
+        embedding_dim = 512
+        if "projector.3.weight" in state_dict:
+            embedding_dim = state_dict["projector.3.weight"].shape[0]
+
+        model = cls(
+            backbone_name="megadescriptor",
+            embedding_dim=embedding_dim,
+            pretrained=False,
+        )
+        model.load_state_dict(state_dict, strict=True)
+        model.to(device)
+        model.eval()
+        return model
+
+
+def get_default_device() -> torch.device:
+    """
+    Return best available accelerator:
+      1. Explicit environment variable ZEBRAID_DEVICE if set (e.g. 'cuda', 'mps', 'cpu').
+      2. CUDA if available.
+      3. CPU by default for reliable multi-threaded serving across platforms.
+    """
+    import os
+    env_dev = os.environ.get("ZEBRAID_DEVICE")
+    if env_dev:
+        return torch.device(env_dev)
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
 
 
 def build_embedder(
@@ -141,10 +202,10 @@ def build_embedder(
         backbone_name: 'megadescriptor' or 'resnet50'.
         embedding_dim: Output embedding dimension.
         pretrained:    Load pretrained weights.
-        device:        Target device (defaults to CUDA if available, else CPU).
+        device:        Target device (defaults to best available accelerator).
     """
     if device is None:
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        device = get_default_device()
 
     model = ZebraEmbedder(
         backbone_name=backbone_name,

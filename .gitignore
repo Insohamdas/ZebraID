@@ -1,61 +1,106 @@
-# Byte-compiled / optimized / DLL files
+# ==============================================================================
+# ZebraID — .gitignore Configuration
+# ==============================================================================
+
+# ── Python / Bytecode / Caches ────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
 *.pyc
-
-# Distribution / packaging
-dist/
+*.pyd
+.Python
 build/
-*.egg-info/
+develop-eggs/
+dist/
+downloads/
+eggs/
 .eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
-# Virtual environments
+# ── Virtual Environments ──────────────────────────────────────────────────────
 .venv/
 venv/
 env/
+ENV/
+env.bak/
+venv.bak/
+.pip_cache/
 
-# Jupyter
-.ipynb_checkpoints/
-*.ipynb_metadata
+# ── Testing & IDE ─────────────────────────────────────────────────────────────
 .pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
 
-# Data (downloaded separately — keep the large datasets out of git)
+# ── Temporary & Scratch Files ─────────────────────────────────────────────────
+.tmp/
+tmp/
+*.tmp
+*.log
+
+# ── Research Paper, LaTeX & Drafting (Excluded from GitHub) ───────────────────
+paper/
+paper_tables/
+latex/
+*.tex
+*.bib
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+
+# ── Research Training Data & Experiment Artifacts (Excluded from GitHub) ──────
 data/*
-datasets/
-images/
-*.tar.gz
-*.zip
-
-# Optional tiny helpers/docs inside data/ can still be committed if needed
 !data/.gitkeep
 !data/README.md
-!data/download_*.sh
+datasets/
+images/
+training_outputs/
+experiments/
+results/
+runs/
+wandb/
+*.tar.gz
+*.zip
+*.tar
 
-# Model checkpoints (large files — store in W&B or cloud)
-checkpoints/
-*.ckpt
+# ── Large Model Checkpoints (>100MB) ──────────────────────────────────────────
+models/*
+!models/.gitkeep
 *.pt
 *.pth
 *.onnx
 *.engine
+*.ckpt
 
-# Results (generated, not committed — commit only final summary CSVs)
-results/
-results/*.json
-results/*.pkl
+# Keep fitted Z-Hash projection and initial database schema in checkpoints
+!checkpoints/zhash_256b.pkl
+!checkpoints/registry.db
+!checkpoints/registry.index
+demo_data/enrolled/crop_*.jpg
 
-# Environment / secrets
+# ── Environment & Secrets ─────────────────────────────────────────────────────
 .env
 *.env.local
-
-# Mac OS
-.DS_Store
-
-# Weights & Biases
-wandb/
-
-# Editor
-.vscode/
-.idea/
-*.swp

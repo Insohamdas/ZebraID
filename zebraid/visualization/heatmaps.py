@@ -66,3 +66,5 @@ class StripeHeatmapGenerator:
         blended_img.save(buf, format="PNG")
         b64_str = base64.b64encode(buf.getvalue()).decode("utf-8")
         return f"data:image/png;base64,{b64_str}"
+
+

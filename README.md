@@ -176,6 +176,81 @@ Benchmarked with explicit hardware barriers (`torch.mps.synchronize()`) across 5
 
 ---
 
+# ZebraID Local Demo
+
+The working ZebraID MVP prototype connects the browser frontend, FastAPI backend, trained MegaDescriptor backbone, 256-bit ZHash encoder, and persistent FAISS registry.
+
+### 1. Requirements
+- Python 3.11+
+- PyTorch 2.2+
+- `faiss-cpu`
+- Fast, single-threaded CPU execution flags:
+  ```bash
+  export OMP_NUM_THREADS=1
+  export KMP_DUPLICATE_LIB_OK=TRUE
+  export ZEBRAID_DEVICE=cpu
+  ```
+
+### 2. Model Location
+- MegaDescriptor Checkpoint: `models/zebraid_mega_seed43/best_model.pt` (819 MB)
+- ZHash Encoder: `checkpoints/zhash_256b.pkl`
+- Persistent SQLite Database: `checkpoints/registry.db`
+- Persistent FAISS Index: `checkpoints/registry.index`
+
+### 3. Start Backend
+In **Terminal 1**, run the FastAPI application:
+```bash
+OMP_NUM_THREADS=1 KMP_DUPLICATE_LIB_OK=TRUE .venv/bin/uvicorn demo.app:app --host 0.0.0.0 --port 8000
+```
+Verify the server status:
+```bash
+curl http://localhost:8000/health
+```
+
+### 4. Start Frontend
+Open your browser and navigate to:
+```
+http://localhost:8000
+```
+
+### 5. Seed Demo Gallery
+In **Terminal 2**, initialize the persistent database with real zebra identities:
+```bash
+python scripts/seed_demo_gallery.py --clear
+```
+
+### 6. Upload Real Zebra & Test Biometric Re-Identification
+In the web UI, drag-and-drop or select real images from `demo_data/queries/`:
+
+1. **Same Individual (Zebra A):**
+   - Upload `demo_data/queries/ZEBRA_A/query_01.jpg` -> Click **Execute Biometric Match** -> Returns `ZEB-0001` (`CONFIRMED`).
+   - Upload `demo_data/queries/ZEBRA_A/query_02.jpg` -> Click **Execute Biometric Match** -> Returns `ZEB-0001` (`CONFIRMED`, sighting count increments).
+
+2. **Different Individual (Zebra B):**
+   - Upload `demo_data/queries/ZEBRA_B/query_01.jpg` -> Click **Execute Biometric Match** -> Returns `ZEB-0002` (`CONFIRMED`).
+
+3. **Unknown Individual (New Registration):**
+   - Upload `demo_data/queries/UNKNOWN_ZEBRA/query_01.jpg` -> Click **Execute Biometric Match** -> Automatically registers as a new persistent individual (`ZEB-0006`).
+
+4. **Restart Backend:**
+   - Terminate the backend (`Ctrl+C`) and start it again.
+   - Upload `demo_data/queries/ZEBRA_A/query_03.jpg`.
+   - The system retrieves `ZEB-0001` without data loss.
+
+### 7. Run Video Tracking Demo
+Process a continuous video stream demonstrating identity consistency across frames:
+```bash
+python scripts/demo_video.py
+```
+
+### 8. Troubleshooting
+- **Missing Checkpoint:** Ensure `models/zebraid_mega_seed43/best_model.pt` is present.
+- **Port In Use:** Start on an alternate port: `uvicorn demo.app:app --port 8080`.
+- **Reset Registry:** Run `python scripts/seed_demo_gallery.py --clear` to reset the database and index.
+
+---
+
+
 ## Reproducibility & Security Verification
 
 All pre-flight checks and unit test suites can be validated via:

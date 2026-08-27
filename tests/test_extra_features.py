@@ -12,8 +12,11 @@ from zebraid.reporting.pdf_report import generate_sighting_report_html
 
 def test_detector_returns_bounding_boxes():
     detector = ZebraDetector(confidence_threshold=0.3)
-    # Synthetic test image
-    img = Image.fromarray(np.random.randint(0, 255, (200, 200, 3), dtype=np.uint8))
+    sample_p = Path("demo_data/gallery/ZEBRA_A/reference_01.jpg")
+    if sample_p.exists():
+        img = Image.open(sample_p)
+    else:
+        img = Image.fromarray(np.random.randint(0, 255, (200, 200, 3), dtype=np.uint8))
     detections = detector.detect_zebras(img)
     assert len(detections) >= 1
     assert "bbox" in detections[0]

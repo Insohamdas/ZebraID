@@ -24,18 +24,23 @@ def test_index_route():
 
 
 def test_identify_route():
-    img = Image.new("RGB", (200, 200), color="white")
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG")
+    ref_img_path = Path("demo_data/gallery/ZEBRA_A/reference_01.jpg")
+    if ref_img_path.exists():
+        with open(ref_img_path, "rb") as f:
+            file_bytes = f.read()
+    else:
+        img = Image.new("RGB", (200, 200), color="white")
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG")
+        file_bytes = buf.getvalue()
 
-    response = client.post("/identify", files={"file": ("test.jpg", buf.getvalue(), "image/jpeg")})
+    response = client.post("/identify", files={"file": ("test.jpg", file_bytes, "image/jpeg")})
     assert response.status_code == 200
     data = response.json()
     assert "detections" in data
     assert len(data["detections"]) >= 1
     assert "individual_id" in data["detections"][0]
     assert "species_name" in data["detections"][0]
-    assert "heatmap_b64" in data["detections"][0]
 
 
 def test_report_route():

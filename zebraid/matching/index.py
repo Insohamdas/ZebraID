@@ -185,6 +185,7 @@ class ZebraIndex:
         self._db.commit()
         self._n_indexed += len(record_ids)
 
+
     # ── Searching ────────────────────────────────────────────────────────────
 
     def search(self, query_z_hash: bytes) -> MatchResult:
@@ -197,13 +198,21 @@ class ZebraIndex:
             MatchResult with status, top-k candidates, and timing.
         """
         t0 = time.perf_counter()
+        if self._n_indexed == 0:
+            return MatchResult(
+                status=MatchStatus.NO_MATCH,
+                top_k=[],
+                query_time_ms=(time.perf_counter() - t0) * 1000,
+                code_size_bytes=self.code_size_bytes,
+            )
+
         code = np.frombuffer(query_z_hash, dtype=np.uint8).reshape(1, -1)
 
         if self._use_hnsw_float:
             vec = np.unpackbits(code, axis=1).astype(np.float32)
-            distances, faiss_ids = self._index.search(vec, self.top_k)
+            distances, faiss_ids = self._index.search(vec, min(self.top_k, self._n_indexed))
         else:
-            distances, faiss_ids = self._index.search(code, self.top_k)
+            distances, faiss_ids = self._index.search(code, min(self.top_k, self._n_indexed))
 
         query_time_ms = (time.perf_counter() - t0) * 1000
 
@@ -244,5 +253,473 @@ class ZebraIndex:
             code_size_bytes=self.code_size_bytes,
         )
 
+    # ── Persistence ──────────────────────────────────────────────────────────
+
+
+    def save_index(self, index_path: str | Path) -> None:
+        """Save the FAISS index to disk."""
+        if not FAISS_AVAILABLE:
+            return
+        index_path = Path(index_path)
+        index_path.parent.mkdir(parents=True, exist_ok=True)
+        if self._use_hnsw_float:
+            faiss.write_index(self._index, str(index_path))
+        else:
+            faiss.write_index_binary(self._index, str(index_path))
+
+    def load_index(self, index_path: str | Path) -> bool:
+        """Load the FAISS index from disk if it exists."""
+        if not FAISS_AVAILABLE:
+            return False
+        index_path = Path(index_path)
+        if not index_path.exists():
+            return False
+        try:
+            if self._use_hnsw_float:
+                self._index = faiss.read_index(str(index_path))
+            else:
+                self._index = faiss.read_index_binary(str(index_path))
+            self._n_indexed = self._index.ntotal
+            return True
+        except Exception as e:
+            return False
+
     def __len__(self) -> int:
         return self._n_indexed
+
+
+class ZebraRegistry:
+    """
+    Production-ready persistent registry for individual zebra identities.
+    
+    Provides:
+      - Continuous identity tracking (ZEB-0001, ZEB-0002, ...)
+      - Automatic matching vs new-individual enrollment
+      - FAISS binary index persistence (.index file)
+      - SQLite metadata persistence (.db file)
+      - Sighting history and audit logging
+    """
+
+    def __init__(
+        self,
+        db_path: str | Path = "checkpoints/registry.db",
+        index_path: str | Path = "checkpoints/registry.index",
+        code_size_bytes: int = 32,
+        confidence_threshold: float = 0.75,
+        review_threshold: float = 0.58,
+        top_k: int = 5,
+    ) -> None:
+
+        self.db_path = Path(db_path)
+        self.index_path = Path(index_path)
+        self.code_size_bytes = code_size_bytes
+        self.confidence_threshold = confidence_threshold
+        self.review_threshold = review_threshold
+        self.top_k = top_k
+        self.n_bits = code_size_bytes * 8
+
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.index_path.parent.mkdir(parents=True, exist_ok=True)
+
+        # ── Database Initialization ──────────────────────────────────────────
+        self._db = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self._create_tables()
+
+        # ── FAISS Index Initialization ───────────────────────────────────────
+        self._init_index()
+
+    def _create_tables(self) -> None:
+        self._db.execute("""
+            CREATE TABLE IF NOT EXISTS zebra_registry (
+                zebra_id             TEXT PRIMARY KEY,
+                individual_name      TEXT,
+                species              TEXT DEFAULT 'Plains Zebra',
+                first_seen           TEXT,
+                last_seen            TEXT,
+                observation_count    INTEGER DEFAULT 1,
+                reference_image_path TEXT,
+                z_hash_hex           TEXT,
+                extra_json           TEXT
+            )
+        """)
+        self._db.execute("""
+            CREATE TABLE IF NOT EXISTS zebra_sightings (
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                zebra_id         TEXT,
+                timestamp        TEXT,
+                similarity_score REAL,
+                image_path       TEXT,
+                bbox_json        TEXT,
+                FOREIGN KEY(zebra_id) REFERENCES zebra_registry(zebra_id)
+            )
+        """)
+        self._db.execute("""
+            CREATE TABLE IF NOT EXISTS gallery_mapping (
+                faiss_id INTEGER PRIMARY KEY,
+                zebra_id TEXT NOT NULL,
+                FOREIGN KEY(zebra_id) REFERENCES zebra_registry(zebra_id)
+            )
+        """)
+        self._db.commit()
+
+    def _init_index(self) -> None:
+        if not FAISS_AVAILABLE:
+            raise ImportError("faiss is required for ZebraRegistry.")
+        
+        # Check if index file exists and is valid
+        loaded = False
+        if self.index_path.exists():
+            try:
+                self._index = faiss.read_index_binary(str(self.index_path))
+                loaded = True
+            except Exception:
+                loaded = False
+
+        if not loaded:
+            self._index = faiss.IndexBinaryFlat(self.n_bits)
+            # Rebuild from database if database has records
+            self._rebuild_index_from_db()
+
+    def _rebuild_index_from_db(self) -> None:
+        rows = self._db.execute(
+            "SELECT g.faiss_id, r.z_hash_hex FROM gallery_mapping g JOIN zebra_registry r ON g.zebra_id = r.zebra_id ORDER BY g.faiss_id"
+        ).fetchall()
+        if not rows:
+            return
+        
+        codes = []
+        for fid, hex_str in rows:
+            if hex_str:
+                codes.append(np.frombuffer(bytes.fromhex(hex_str), dtype=np.uint8))
+        if codes:
+            arr = np.stack(codes, axis=0)
+            self._index = faiss.IndexBinaryFlat(self.n_bits)
+            self._index.add(arr)
+            self._save_index()
+
+    def _save_index(self) -> None:
+        if FAISS_AVAILABLE and self._index is not None:
+            faiss.write_index_binary(self._index, str(self.index_path))
+
+    def _generate_next_zebra_id(self) -> str:
+        row = self._db.execute("SELECT COUNT(*) FROM zebra_registry").fetchone()
+        count = (row[0] if row else 0) + 1
+        return f"ZEB-{count:04d}"
+
+    def search(self, query_z_hash: bytes) -> MatchResult:
+        t0 = time.perf_counter()
+        if self._index.ntotal == 0:
+            return MatchResult(
+                status=MatchStatus.NO_MATCH,
+                top_k=[],
+                query_time_ms=(time.perf_counter() - t0) * 1000,
+                code_size_bytes=self.code_size_bytes,
+            )
+
+        code = np.frombuffer(query_z_hash, dtype=np.uint8).reshape(1, -1)
+        k = min(self.top_k, self._index.ntotal)
+        distances, faiss_ids = self._index.search(code, k)
+        query_time_ms = (time.perf_counter() - t0) * 1000
+
+        max_hamming = float(self.n_bits)
+        candidates = []
+        for rank, (dist, fid) in enumerate(zip(distances[0].tolist(), faiss_ids[0].tolist())):
+            if fid < 0:
+                continue
+            similarity = 1.0 - (dist / max_hamming)
+            row = self._db.execute(
+                """
+                SELECT r.zebra_id, r.individual_name, r.species, r.observation_count, r.first_seen, r.last_seen
+                FROM gallery_mapping g
+                JOIN zebra_registry r ON g.zebra_id = r.zebra_id
+                WHERE g.faiss_id = ?
+                """,
+                (fid,),
+            ).fetchone()
+            if row:
+                candidates.append({
+                    "zebra_id": row[0],
+                    "record_id": row[0],
+                    "individual_name": row[1] or row[0],
+                    "species": row[2],
+                    "observation_count": row[3],
+                    "first_seen": row[4],
+                    "last_seen": row[5],
+                    "score": round(similarity, 4),
+                    "hamming_distance": int(dist),
+                    "rank": rank + 1,
+                })
+
+        if not candidates:
+            status = MatchStatus.NO_MATCH
+        elif candidates[0]["score"] >= self.confidence_threshold:
+            status = MatchStatus.CONFIRMED
+        else:
+            status = MatchStatus.NEEDS_REVIEW
+
+        return MatchResult(
+            status=status,
+            top_k=candidates,
+            query_time_ms=round(query_time_ms, 3),
+            code_size_bytes=self.code_size_bytes,
+        )
+
+    def enroll(
+        self,
+        z_hash: bytes,
+        zebra_id: Optional[str] = None,
+        individual_name: Optional[str] = None,
+        species: str = "Plains Zebra",
+        reference_image_path: Optional[str] = None,
+        extra: Optional[dict] = None,
+    ) -> str:
+        """Explicitly enroll an individual into the registry."""
+        if len(z_hash) != self.code_size_bytes:
+            raise ValueError(f"z_hash must be {self.code_size_bytes} bytes, got {len(z_hash)}")
+        
+        assigned_id = zebra_id or self._generate_next_zebra_id()
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+        # Check if zebra_id already exists in registry
+        existing = self._db.execute(
+            "SELECT zebra_id FROM zebra_registry WHERE zebra_id = ?", (assigned_id,)
+        ).fetchone()
+
+        code = np.frombuffer(z_hash, dtype=np.uint8).reshape(1, -1)
+        faiss_id = self._index.ntotal
+        self._index.add(code)
+
+        if existing:
+            # Update existing
+            self._db.execute(
+                """
+                UPDATE zebra_registry
+                SET last_seen = ?, observation_count = observation_count + 1
+                WHERE zebra_id = ?
+                """,
+                (now, assigned_id),
+            )
+        else:
+            # Insert new record
+            self._db.execute(
+                """
+                INSERT INTO zebra_registry (
+                    zebra_id, individual_name, species, first_seen, last_seen,
+                    observation_count, reference_image_path, z_hash_hex, extra_json
+                ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+                """,
+                (
+                    assigned_id,
+                    individual_name or assigned_id,
+                    species,
+                    now,
+                    now,
+                    reference_image_path,
+                    z_hash.hex(),
+                    json.dumps(extra) if extra else None,
+                ),
+            )
+
+        self._db.execute(
+            "INSERT INTO gallery_mapping (faiss_id, zebra_id) VALUES (?, ?)",
+            (faiss_id, assigned_id),
+        )
+        self._db.execute(
+            """
+            INSERT INTO zebra_sightings (zebra_id, timestamp, similarity_score, image_path, bbox_json)
+            VALUES (?, ?, 1.0, ?, ?)
+            """,
+            (assigned_id, now, reference_image_path, json.dumps(extra.get("bbox") if extra else None)),
+        )
+        self._db.commit()
+        self._save_index()
+        return assigned_id
+
+    def match_or_enroll(
+        self,
+        z_hash: bytes,
+        species: str = "Plains Zebra",
+        image_path: Optional[str] = None,
+        bbox: Optional[list] = None,
+        extra: Optional[dict] = None,
+    ) -> dict:
+        """
+        Identify a zebra by Z-Hash using a 3-tier biometric decision model:
+          - Score >= confidence_threshold (0.75): STRONG_MATCH (Auto-confirmed, updates sighting)
+          - review_threshold (0.58) <= Score < confidence_threshold (0.75): AMBIGUOUS_MATCH (NEEDS_REVIEW)
+          - Score < review_threshold (0.58) or empty DB: NEW_INDIVIDUAL (Auto-registers new ZEB-XXXX)
+        """
+        search_res = self.search(z_hash)
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        top = search_res.top_k[0] if search_res.top_k else None
+
+        if top and top["score"] >= self.confidence_threshold:
+            # Tier 1: Strong Match -> Auto-confirm
+            matched_id = top["zebra_id"]
+            self._db.execute(
+                """
+                UPDATE zebra_registry
+                SET last_seen = ?, observation_count = observation_count + 1
+                WHERE zebra_id = ?
+                """,
+                (now, matched_id),
+            )
+            self._db.execute(
+                """
+                INSERT INTO zebra_sightings (zebra_id, timestamp, similarity_score, image_path, bbox_json)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (matched_id, now, top["score"], image_path, json.dumps(bbox)),
+            )
+            self._db.commit()
+
+            updated = self._db.execute(
+                "SELECT observation_count, first_seen, last_seen, species, individual_name FROM zebra_registry WHERE zebra_id = ?",
+                (matched_id,),
+            ).fetchone()
+
+            return {
+                "zebra_id": matched_id,
+                "individual_name": updated[4] if updated else matched_id,
+                "is_new": False,
+                "needs_review": False,
+                "match_status": "CONFIRMED",
+                "match_confidence": "STRONG_MATCH",
+                "similarity_score": top["score"],
+                "hamming_distance": top["hamming_distance"],
+                "observation_count": updated[0] if updated else top["observation_count"] + 1,
+                "species_name": updated[3] if updated else top["species"],
+                "first_seen": updated[1] if updated else top["first_seen"],
+                "last_seen": updated[2] if updated else now,
+                "candidates": search_res.top_k,
+                "query_time_ms": search_res.query_time_ms,
+            }
+        elif top and top["score"] >= self.review_threshold:
+            # Tier 2: Ambiguous Match -> Flag for Human Review (DO NOT auto-merge)
+            candidate_id = top["zebra_id"]
+            cand_info = self._db.execute(
+                "SELECT observation_count, first_seen, last_seen, species, individual_name, reference_image_path FROM zebra_registry WHERE zebra_id = ?",
+                (candidate_id,),
+            ).fetchone()
+
+            return {
+                "zebra_id": candidate_id,
+                "individual_name": cand_info[4] if cand_info else candidate_id,
+                "is_new": False,
+                "needs_review": True,
+                "match_status": "NEEDS_REVIEW",
+                "match_confidence": "AMBIGUOUS_MATCH",
+                "similarity_score": top["score"],
+                "hamming_distance": top["hamming_distance"],
+                "observation_count": cand_info[0] if cand_info else top["observation_count"],
+                "species_name": cand_info[3] if cand_info else top["species"],
+                "first_seen": cand_info[1] if cand_info else top["first_seen"],
+                "last_seen": cand_info[2] if cand_info else now,
+                "reference_image_path": cand_info[5] if cand_info else None,
+                "candidates": search_res.top_k,
+                "query_time_ms": search_res.query_time_ms,
+            }
+        else:
+            # Tier 3: Low similarity / Unrelated -> Auto-enroll new individual
+            new_id = self.enroll(
+                z_hash=z_hash,
+                species=species,
+                reference_image_path=image_path,
+                extra={"bbox": bbox, **(extra or {})},
+            )
+            top_score = top["score"] if top else 1.0
+            top_hamming = top["hamming_distance"] if top else 0
+
+            return {
+                "zebra_id": new_id,
+                "individual_name": new_id,
+                "is_new": True,
+                "needs_review": False,
+                "match_status": "NEW_REGISTRATION",
+                "match_confidence": "NEW_INDIVIDUAL",
+                "similarity_score": top_score,
+                "hamming_distance": top_hamming,
+                "observation_count": 1,
+                "species_name": species,
+                "first_seen": now,
+                "last_seen": now,
+                "candidates": search_res.top_k,
+                "query_time_ms": search_res.query_time_ms,
+            }
+
+    def confirm_review_match(
+        self,
+        zebra_id: str,
+        similarity_score: float = 1.0,
+        image_path: Optional[str] = None,
+        bbox: Optional[list] = None,
+    ) -> dict:
+        """Explicitly confirm an ambiguous match from human review."""
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self._db.execute(
+            """
+            UPDATE zebra_registry
+            SET last_seen = ?, observation_count = observation_count + 1
+            WHERE zebra_id = ?
+            """,
+            (now, zebra_id),
+        )
+        self._db.execute(
+            """
+            INSERT INTO zebra_sightings (zebra_id, timestamp, similarity_score, image_path, bbox_json)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (zebra_id, now, similarity_score, image_path, json.dumps(bbox)),
+        )
+        self._db.commit()
+        return self.get_zebra(zebra_id)
+
+    def get_all_zebras(self) -> list[dict]:
+        rows = self._db.execute(
+            """
+            SELECT zebra_id, individual_name, species, first_seen, last_seen, observation_count, reference_image_path, z_hash_hex
+            FROM zebra_registry ORDER BY zebra_id
+            """
+        ).fetchall()
+        cols = ["zebra_id", "individual_name", "species", "first_seen", "last_seen", "observation_count", "reference_image_path", "z_hash_hex"]
+        return [dict(zip(cols, r)) for r in rows]
+
+    def get_zebra(self, zebra_id: str) -> Optional[dict]:
+        row = self._db.execute(
+            """
+            SELECT zebra_id, individual_name, species, first_seen, last_seen, observation_count, reference_image_path, z_hash_hex, extra_json
+            FROM zebra_registry WHERE zebra_id = ?
+            """,
+            (zebra_id,),
+        ).fetchone()
+        if not row:
+            return None
+        cols = ["zebra_id", "individual_name", "species", "first_seen", "last_seen", "observation_count", "reference_image_path", "z_hash_hex", "extra_json"]
+        res = dict(zip(cols, row))
+        
+        sightings = self._db.execute(
+            "SELECT id, timestamp, similarity_score, image_path, bbox_json FROM zebra_sightings WHERE zebra_id = ? ORDER BY timestamp DESC",
+            (zebra_id,),
+        ).fetchall()
+        s_cols = ["id", "timestamp", "similarity_score", "image_path", "bbox_json"]
+        res["sightings"] = [dict(zip(s_cols, s)) for s in sightings]
+        return res
+
+    def clear(self) -> None:
+        """Purges all registered individuals, sightings, and resets vector index."""
+        self._db.execute("DELETE FROM zebra_sightings")
+        self._db.execute("DELETE FROM gallery_mapping")
+        self._db.execute("DELETE FROM zebra_registry")
+        self._db.commit()
+        if FAISS_AVAILABLE:
+            self._index = faiss.IndexBinaryFlat(self.n_bits)
+            self._save_index()
+
+    def reset_database(self) -> None:
+        """Alias for clear()."""
+        self.clear()
+
+    def __len__(self) -> int:
+        row = self._db.execute("SELECT COUNT(*) FROM zebra_registry").fetchone()
+        return row[0] if row else 0
+

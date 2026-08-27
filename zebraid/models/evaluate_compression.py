@@ -39,7 +39,7 @@ def _extract_embeddings(
     """Extract all embeddings and labels from a dataset."""
     from torch.utils.data import DataLoader
 
-    loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=2)
+    loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=0)
     embeddings_list = []
     labels_list = []
 

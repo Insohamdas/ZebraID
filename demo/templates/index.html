@@ -587,28 +587,36 @@
        ========================================================================== */
     #analysis-view {
       flex-direction: row; height: 100vh; padding-top: 72px;
+      overflow: hidden;
     }
     .panel {
-      padding: 32px; overflow-y: auto;
+      padding: 24px; overflow-y: auto;
     }
     .left-panel {
-      width: 420px; min-width: 380px;
+      width: 390px; min-width: 350px;
       background: var(--canvas-elevated);
       border-right: 1px solid var(--border);
       display: flex; flex-direction: column; justify-content: space-between;
+      height: calc(100vh - 72px);
+      box-sizing: border-box;
+      padding: 18px 20px;
+      overflow-y: auto;
     }
     .right-panel {
       flex: 1; background: var(--canvas);
+      height: calc(100vh - 72px);
+      box-sizing: border-box;
+      overflow-y: auto;
     }
 
     .workspace-header {
       display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 24px;
+      margin-bottom: 12px;
     }
     .back-btn {
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 13px; font-weight: 500; color: var(--text-secondary);
-      background: none; border: none; cursor: pointer; padding: 8px 0;
+      background: none; border: none; cursor: pointer; padding: 6px 0;
       transition: color 0.2s;
     }
     .back-btn:hover { color: var(--text-primary); }
@@ -616,36 +624,48 @@
     /* Drop Zone */
     .drop-zone {
       position: relative; border: 2px dashed var(--border-strong);
-      border-radius: var(--radius-lg); padding: 48px 24px;
+      border-radius: var(--radius-lg); padding: 22px 16px;
       text-align: center; cursor: pointer; transition: all 0.3s;
       background: var(--surface-card);
     }
     .drop-zone:hover, .drop-zone.dragover {
       border-color: var(--accent); background: var(--accent-dim);
     }
+    .drop-zone.has-image {
+      padding: 10px;
+    }
+    .drop-zone.has-image .drop-icon,
+    .drop-zone.has-image .drop-title,
+    .drop-zone.has-image .drop-sub,
+    .drop-zone.has-image .drop-formats {
+      display: none;
+    }
     .drop-icon {
-      width: 56px; height: 56px; margin: 0 auto 16px;
+      width: 44px; height: 44px; margin: 0 auto 8px;
       border-radius: var(--radius-md);
       background: var(--accent-dim); border: 1px solid var(--border-accent);
       display: flex; align-items: center; justify-content: center;
       color: var(--accent-text);
     }
     .drop-title {
-      font-family: var(--font-display); font-size: 18px; font-weight: 600;
-      margin-bottom: 6px;
+      font-family: var(--font-display); font-size: 15px; font-weight: 600;
+      margin-bottom: 4px;
     }
-    .drop-sub { font-size: 13px; color: var(--text-muted); }
+    .drop-sub { font-size: 12px; color: var(--text-muted); }
     .drop-formats {
       font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
-      margin-top: 8px; letter-spacing: 0.5px;
+      margin-top: 6px; letter-spacing: 0.5px;
     }
 
     #previewWrapper {
-      display: none; margin-top: 16px; position: relative;
+      display: none; position: relative;
       border-radius: var(--radius-md); overflow: hidden;
+      max-height: 260px;
     }
     #previewImg {
-      width: 100%; display: block; border-radius: var(--radius-md);
+      width: 100%; max-height: 260px; object-fit: contain;
+      display: block; border-radius: var(--radius-md);
+      background: #090d12;
     }
     #scanOverlay {
       display: none; position: absolute; inset: 0;
@@ -665,30 +685,16 @@
       100% { top: 100%; }
     }
 
-    /* Sample presets */
-    .sample-presets {
-      display: flex; gap: 8px; justify-content: center; margin-top: 8px;
-    }
-    .preset-btn {
-      font-size: 12px; font-weight: 500; padding: 6px 14px;
-      border-radius: var(--radius-pill); border: 1px solid var(--border);
-      background: transparent; color: var(--text-secondary); cursor: pointer;
-      transition: all 0.2s;
-    }
-    .preset-btn:hover {
-      border-color: var(--accent); color: var(--accent-text);
-      background: var(--accent-dim);
-    }
-
     /* Privacy Toggle */
     .privacy-toggle {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 14px; border-radius: var(--radius-md);
+      padding: 14px 16px; border-radius: var(--radius-md);
       background: var(--surface-card); border: 1px solid var(--border);
-      margin-bottom: 16px;
+      margin: 14px 0;
+      gap: 14px;
     }
-    .toggle-lbl { font-size: 14px; font-weight: 600; }
-    .toggle-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .toggle-lbl { font-size: 13px; font-weight: 600; }
+    .toggle-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
 
     /* Right Panel */
     .panel-title {
@@ -745,13 +751,18 @@
       color: var(--emerald);
     }
 
+    img:not([src]), img[src=""], img[src="#"] {
+      display: none !important;
+    }
+
     .heatmap-box {
-      padding: 20px; border-radius: var(--radius-lg);
+      padding: 16px 20px; border-radius: var(--radius-lg);
       background: var(--surface-card); border: 1px solid var(--border);
     }
     .heatmap-img {
       width: 100%; max-height: 200px; object-fit: contain;
       border-radius: var(--radius-md); margin-top: 8px;
+      display: block;
     }
 
     .zhash-payload {
@@ -763,30 +774,127 @@
     }
 
     .audit-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
     }
     .audit-card {
-      padding: 12px 14px; border-radius: var(--radius-md);
+      padding: 10px 12px; border-radius: var(--radius-md);
       background: var(--surface-card); border: 1px solid var(--border);
     }
     .audit-val {
-      font-family: var(--font-display); font-size: 20px; font-weight: 700;
-      margin-bottom: 2px;
+      font-family: var(--font-display); font-size: 16px; font-weight: 700;
+      margin-bottom: 2px; color: var(--text-primary);
     }
-    .audit-lbl { font-size: 12px; color: var(--text-muted); }
+    .audit-lbl { font-size: 11px; color: var(--text-muted); }
+
+    /* Side-by-side comparison box */
+    .comp-container {
+      display: flex; flex-direction: column; gap: 12px;
+      background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 14px; margin-bottom: 14px;
+    }
+    .comp-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    .comp-card {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .comp-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+      text-transform: uppercase; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .comp-img-wrapper {
+      position: relative; aspect-ratio: 1/1; border-radius: 8px;
+      overflow: hidden; background: #020617; border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .comp-img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    .comp-id-badge {
+      position: absolute; bottom: 6px; left: 6px;
+      background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(6px);
+      padding: 3px 7px; border-radius: 4px; font-size: 10px; font-weight: 700;
+      color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    .comp-banner {
+      background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #10b981; border-radius: 6px; padding: 8px 12px; font-size: 12px; font-weight: 600;
+      text-align: center; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+
+    /* Z-Hash Container & Copy Button */
+    .zhash-container {
+      background: #020617; border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 12px; position: relative; margin-bottom: 14px;
+    }
+    .zhash-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+    }
+    .zhash-title {
+      font-size: 12px; font-weight: 600; color: var(--text-primary);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .copy-btn {
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-secondary); padding: 4px 8px; border-radius: 4px; font-size: 11px;
+      cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.15); color: white; }
+
+    /* Session Sightings History */
+    .history-section {
+      margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    .history-title {
+      font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .history-grid {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px;
+    }
+    .history-item {
+      width: 52px; height: 52px; border-radius: 8px; overflow: hidden;
+      border: 2px solid transparent; cursor: pointer; flex-shrink: 0;
+      transition: all 0.2s; position: relative; background: #0f172a;
+    }
+    .history-item.active { border-color: var(--accent); }
+    .history-item img { width: 100%; height: 100%; object-fit: cover; }
+    .history-tag {
+      position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.8);
+      font-size: 9px; font-weight: 700; color: #38bdf8; padding: 1px 3px; border-radius: 3px;
+    }
+
+    /* Accordion Details */
+    .accordion-toggle {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border); border-radius: var(--radius-md);
+      cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-primary);
+      margin-top: 12px; transition: background 0.2s;
+    }
+    .accordion-toggle:hover { background: rgba(255, 255, 255, 0.05); }
+    .accordion-content {
+      display: none; padding: 14px; background: #020617;
+      border: 1px solid var(--border); border-top: none;
+      border-radius: 0 0 var(--radius-md) var(--radius-md); font-size: 11px;
+    }
+    .details-table { width: 100%; border-collapse: collapse; }
+    .details-table td { padding: 4px 0; color: var(--text-secondary); border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .details-table td:last-child { text-align: right; color: var(--text-primary); font-family: var(--font-mono); }
 
     /* Console Log */
     .console-log {
-      margin-top: 20px; padding: 12px 14px;
-      background: rgba(0,0,0,0.4); border-radius: var(--radius-md);
+      margin-top: 14px; padding: 10px 12px;
+      background: rgba(2, 6, 23, 0.9); border-radius: var(--radius-md);
       border: 1px solid var(--border);
-      max-height: 200px; overflow-y: auto;
-      font-family: var(--font-mono); font-size: 12px;
+      max-height: 160px; overflow-y: auto;
+      font-family: var(--font-mono); font-size: 11px;
     }
     .log-entry {
-      padding: 3px 0; color: var(--text-muted); line-height: 1.5;
+      padding: 2px 0; color: var(--text-muted); line-height: 1.4;
     }
-    .log-time { color: var(--accent-text); margin-right: 8px; }
+    .log-time { color: #38bdf8; margin-right: 8px; }
 
     /* Toggle switch */
     .toggle-switch {
@@ -802,6 +910,7 @@
       background: white; transition: transform 0.3s;
     }
     .toggle-switch:checked::before { transform: translateX(20px); }
+
 
     /* ==========================================================================
        RESPONSIVE
@@ -1130,12 +1239,13 @@
           <input type="file" id="fileInput" accept="image/*" style="display:none;">
         </div>
 
-        <div style="margin-top: 12px; text-align: center;">
-          <span style="font-size: 12px; color: var(--text-muted);">Or test with sample presets:</span>
-          <div class="sample-presets">
-            <button class="preset-btn" onclick="loadSamplePreset('plains')">Plains Sample</button>
-            <button class="preset-btn" onclick="loadSamplePreset('grevy')">Grevy's Sample</button>
+        <!-- Session Sightings History -->
+        <div class="history-section" id="historySection" style="display: none;">
+          <div class="history-title">
+            <span>Session Sightings History</span>
+            <span id="historyCount" style="font-size: 10px; color: var(--accent-text);">0 sightings</span>
           </div>
+          <div class="history-grid" id="historyGrid"></div>
         </div>
       </div>
 
@@ -1175,40 +1285,111 @@
         <!-- Match Header -->
         <div class="match-header">
           <div>
-            <div class="badge badge-emerald" style="margin-bottom: 10px;" id="resMatchBucket">STRONG MATCH</div>
-            <div class="match-id" id="resIndivId">IBEIS_PZ_1594</div>
-            <div style="font-size: 14px; color: var(--text-secondary); margin-top: 4px;" id="resSpecies">Equus quagga (Plains Zebra)</div>
+            <div class="badge badge-emerald" style="margin-bottom: 8px;" id="resMatchBucket">MATCH VERIFIED</div>
+            <div class="match-id" id="resIndivId">ZEB-0001</div>
+            <div style="font-size: 13px; color: var(--text-secondary); margin-top: 2px;" id="resSpecies">Plains Zebra (Equus quagga)</div>
           </div>
           <div style="text-align: right;">
-            <div class="match-score" id="resScore">96%</div>
-            <div style="font-size: 12px; color: var(--text-muted);">Cosine Similarity</div>
+            <div class="match-score" id="resScore">73%</div>
+            <div style="font-size: 11px; color: var(--text-muted);" id="resMetricLabel">Hamming Similarity (256-bit Z-Hash)</div>
           </div>
         </div>
 
-        <!-- Stripe Heatmap -->
-        <div class="heatmap-box">
-          <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">
+        <!-- Side-by-Side Reference vs Sighting Comparison -->
+        <div class="comp-container" id="compBox">
+          <div class="comp-grid">
+            <div class="comp-card">
+              <div class="comp-label">
+                <span>Enrolled Reference</span>
+                <span id="refSubLabel" style="font-size: 10px; color: #38bdf8;">Registry Reference</span>
+              </div>
+              <div class="comp-img-wrapper">
+                <img id="refImg" class="comp-img" src="" alt="Reference Image">
+                <div class="comp-id-badge" id="refBadge">ZEB-0001</div>
+              </div>
+            </div>
+            <div class="comp-card">
+              <div class="comp-label">
+                <span>Current Sighting</span>
+                <span style="font-size: 10px; color: var(--emerald);">Field Photo</span>
+              </div>
+              <div class="comp-img-wrapper">
+                <img id="sightingImg" class="comp-img" src="" alt="Current Sighting">
+                <div class="comp-id-badge" style="color: #10b981; border-color: rgba(16,185,129,0.3);" id="sightingBadge">ZEB-0001</div>
+              </div>
+            </div>
+          </div>
+          <div class="comp-banner" id="compBanner">
+            <i data-lucide="check-circle-2" style="width:14px;"></i>
+            <span id="compBannerText">SAME INDIVIDUAL IDENTIFIED — PERSISTENT BIOMETRIC VERIFICATION</span>
+          </div>
+        </div>
+
+        <!-- Human Review Action Box (Interactive for 58% - 74% ambiguous matches) -->
+        <div id="reviewActionBox" class="review-action-box" style="display: none; margin-top: 14px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #f59e0b;">
+              <i data-lucide="alert-triangle" style="width: 16px; height: 16px;"></i>
+              <span>Human Biologist Verification Required</span>
+            </div>
+            <span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b; border-color: rgba(245, 158, 11, 0.4); font-size: 11px;">EDGE CASE (58% – 74%)</span>
+          </div>
+          <p style="font-size: 12px; color: var(--text-secondary); margin: 0 0 12px 0; line-height: 1.5;">
+            The AI similarity is in the ambiguous candidate zone. The field photo partially resembles enrolled reference <strong id="reviewCandidateId" style="color: var(--text-primary);">ZEB-0002</strong> with <strong id="reviewBitsDiff" style="color: var(--text-primary);">103 bits difference</strong>. Please inspect the visual stripe patterns above and choose an action:
+          </p>
+          <div id="reviewBtnGroup" style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="btnConfirmMatch" class="btn" style="background: #10b981; color: white; border: none; font-size: 12px; padding: 8px 16px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;" onclick="submitReviewDecision('confirm')">
+              <i data-lucide="check" style="width: 14px; height: 14px;"></i> Confirm as Same Zebra
+            </button>
+            <button id="btnRegisterNew" class="btn" style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.5); font-size: 12px; padding: 8px 16px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;" onclick="submitReviewDecision('register_new')">
+              <i data-lucide="user-plus" style="width: 14px; height: 14px;"></i> Register as New Individual
+            </button>
+          </div>
+          <div id="reviewFeedback" style="display: none; margin-top: 10px; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 500;"></div>
+        </div>
+
+        <!-- No Zebra Detected Rejection Card -->
+        <div id="noZebraCard" style="display: none; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: var(--radius-lg); padding: 22px 18px; text-align: center; margin-top: 10px;">
+          <div style="width: 42px; height: 42px; margin: 0 auto 10px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); display: flex; align-items: center; justify-content: center; color: #ef4444;">
+            <i data-lucide="alert-circle" style="width: 22px; height: 22px;"></i>
+          </div>
+          <div style="font-family: var(--font-display); font-size: 16px; font-weight: 600; color: #ef4444; margin-bottom: 4px;">
+            No Zebra Detected
+          </div>
+          <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">
+            Please upload a photo of a zebra.
+          </p>
+        </div>
+
+        <!-- Stripe Feature Overlay -->
+        <div class="heatmap-box" id="heatmapBox" style="display: none;">
+          <div style="font-size: 12px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">
             <i data-lucide="flame" style="width:14px; vertical-align: -2px; margin-right: 4px; color: var(--accent);"></i>
-            Stripe Feature Activation Overlay
+            Stripe Feature Activation Overlay (MegaDescriptor Attention)
           </div>
           <img id="heatmapImg" class="heatmap-img" src="" alt="Stripe Heatmap">
         </div>
 
-        <!-- Z-Hash Payload -->
-        <div>
-          <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">
-            <i data-lucide="lock" style="width:14px; vertical-align: -2px; margin-right: 4px; color: var(--accent);"></i>
-            Z-Hash Anonymized Payload (32-byte Binary Code)
+        <!-- Z-Hash Payload & Copy Button -->
+        <div class="zhash-container" id="zhashContainer">
+          <div class="zhash-header">
+            <div class="zhash-title">
+              <i data-lucide="lock" style="width:14px; color: var(--accent);"></i>
+              Z-Hash Anonymized Payload (256-bit / 32 Bytes)
+            </div>
+            <button class="copy-btn" id="copyZHashBtn" onclick="copyZHash()">
+              <i data-lucide="copy" style="width:12px;"></i> Copy Z-Hash
+            </button>
           </div>
-          <div class="zhash-payload" id="zhashHex">
+          <div class="zhash-payload" id="zhashHex" style="font-size: 11px; word-break: break-all; color: #38bdf8;">
             e4a91b8f3c7d2e0f4a8b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f
           </div>
         </div>
 
-        <!-- Audit Grid -->
-        <div class="audit-grid">
+        <!-- Pipeline Audit Grid -->
+        <div class="audit-grid" id="auditGrid">
           <div class="audit-card">
-            <div class="audit-val" id="auditLatency">4.2 ms</div>
+            <div class="audit-val" id="auditLatency">552 ms</div>
             <div class="audit-lbl">Pipeline Latency</div>
           </div>
           <div class="audit-card">
@@ -1216,17 +1397,44 @@
             <div class="audit-lbl">Payload Transmitted</div>
           </div>
           <div class="audit-card">
-            <div class="audit-val">0%</div>
-            <div class="audit-lbl">Image Leakage</div>
+            <div class="audit-val" id="auditRetained">NO</div>
+            <div class="audit-lbl">Raw Image Retained</div>
           </div>
           <div class="audit-card">
-            <div class="audit-val" id="auditShard">Org A (Plains)</div>
+            <div class="audit-val" id="auditShard">Local (Org A)</div>
             <div class="audit-lbl">Matched Shard</div>
+          </div>
+          <div class="audit-card">
+            <div class="audit-val" id="auditObsCount">Sighting #1</div>
+            <div class="audit-lbl">Observation Count</div>
+          </div>
+          <div class="audit-card">
+            <div class="audit-val" id="auditLastSeen">Just Now</div>
+            <div class="audit-lbl">Last Sightings Record</div>
           </div>
         </div>
 
+        <!-- Expandable Match Details Accordion -->
+        <div class="accordion-toggle" id="detailsAccordion" onclick="toggleDetailsAccordion()">
+          <span><i data-lucide="sliders" style="width:14px; vertical-align: -2px; margin-right: 6px;"></i> Match Details & Technical Pipeline Parameters</span>
+          <i data-lucide="chevron-down" id="accordionChevron" style="width:14px;"></i>
+        </div>
+        <div class="accordion-content" id="detailsContent">
+          <table class="details-table">
+            <tr><td>Individual Zebra ID</td><td id="dtlZebraId">ZEB-0001</td></tr>
+            <tr><td>Match Status</td><td id="dtlMatchStatus">CONFIRMED</td></tr>
+            <tr><td>Distance Metric</td><td>Hamming Distance (faiss.IndexBinaryFlat)</td></tr>
+            <tr><td>Matching Threshold</td><td>0.565 (111 / 256 bits)</td></tr>
+            <tr><td>Embedding Dimension</td><td>512 float32 (L2 normalized)</td></tr>
+            <tr><td>Quantization Hash</td><td>256-bit Z-Hash (32 bytes)</td></tr>
+            <tr><td>Backbone Model</td><td>MegaDescriptor-L-384 (Seed 43)</td></tr>
+            <tr><td>SQLite Database</td><td>checkpoints/registry.db</td></tr>
+            <tr><td>FAISS Index</td><td>checkpoints/registry.index</td></tr>
+          </table>
+        </div>
+
         <!-- Report Export -->
-        <button class="btn-outline" style="width:100%; margin-top: 4px;" onclick="generatePdfReport()">
+        <button id="exportReportBtn" class="btn-outline" style="width:100%; margin-top: 10px;" onclick="generatePdfReport()">
           <i data-lucide="file-text" style="width:14px;"></i> Export Sighting Report (PDF)
         </button>
       </div>
@@ -1237,6 +1445,7 @@
       </div>
     </div>
   </div>
+
 
   <!-- ==========================================================================
      JAVASCRIPT
@@ -1297,6 +1506,7 @@
 
     function handleFileSelection(file) {
       selectedFile = file;
+      dropZone.classList.add('has-image');
       previewWrapper.style.display = 'block';
       const reader = new FileReader();
       reader.onload = e => { previewImg.src = e.target.result; };
@@ -1345,90 +1555,225 @@
       }
     }
 
+    // ── Real & Synthetic Sample Presets ──
+    async function loadRealSample(type) {
+      const samplePath = type === 'A' 
+        ? '/demo_data/queries/ZEBRA_A/query_01.jpg' 
+        : '/demo_data/queries/ZEBRA_B/query_01.jpg';
+      try {
+        logConsole(`Loading real sample photograph (Zebra ${type})...`);
+        const res = await fetch(samplePath);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const file = new File([blob], `real_zebra_${type}_sighting.jpg`, { type: 'image/jpeg' });
+        handleFileSelection(file);
+      } catch (err) {
+        logConsole(`✗ Failed to load sample: ${err.message}`);
+        alert(`Could not load real sample photo: ${err.message}`);
+      }
+    }
+
+    function loadSamplePreset(type) {
+      logConsole(`Generating synthetic canvas stripe preset (${type})...`);
+      const canvas = document.createElement('canvas');
+      canvas.width = 384; canvas.height = 384;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 384, 384);
+      grad.addColorStop(0, type === 'grevy' ? '#c4a265' : '#b8956a');
+      grad.addColorStop(1, type === 'grevy' ? '#8b7355' : '#7a6340');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 384, 384);
+
+      ctx.fillStyle = type === 'grevy' ? '#1a1a1a' : '#0d0d0d';
+      for (let i = 0; i < 14; i++) {
+        ctx.beginPath();
+        const w = type === 'grevy' ? 8 : 16;
+        ctx.moveTo(i * 30 + 10, 0);
+        ctx.quadraticCurveTo(i * 30 + (type === 'grevy' ? 14 : 30), 192, i * 30 + 10, 384);
+        ctx.lineTo(i * 30 + 10 + w, 384);
+        ctx.quadraticCurveTo(i * 30 + (type === 'grevy' ? 14 : 30) + w, 192, i * 30 + 10 + w, 0);
+        ctx.fill();
+      }
+
+      canvas.toBlob(blob => {
+        const file = new File([blob], `${type}_demo_synthetic.jpg`, { type: 'image/jpeg' });
+        handleFileSelection(file);
+      });
+    }
+
+    // ── Pipeline Steps ──
+    function setPipeStep(step) {
+      for (let i = 1; i <= 5; i++) {
+        const el = document.getElementById(`p-step-${i}`);
+        if (i < step) el.className = 'pipe-step done';
+        else if (i === step) el.className = 'pipe-step active';
+        else el.className = 'pipe-step';
+      }
+    }
+
+    // ── Session History ──
+    let sessionSightings = [];
+
+    function appendToHistory(file, det, data) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const item = {
+          id: det ? det.individual_id : 'UNKNOWN',
+          dataUrl: e.target.result,
+          data: data,
+          file: file,
+          timestamp: new Date().toLocaleTimeString()
+        };
+        sessionSightings.unshift(item);
+        renderHistoryGrid();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderHistoryGrid() {
+      const sec = document.getElementById('historySection');
+      const grid = document.getElementById('historyGrid');
+      const cnt = document.getElementById('historyCount');
+      if (sessionSightings.length === 0) {
+        sec.style.display = 'none';
+        return;
+      }
+      sec.style.display = 'block';
+      cnt.textContent = `${sessionSightings.length} sighting${sessionSightings.length > 1 ? 's' : ''}`;
+      
+      grid.innerHTML = sessionSightings.map((s, idx) => `
+        <div class="history-item ${idx === 0 ? 'active' : ''}" onclick="selectHistoryItem(${idx})" title="${s.id} (${s.timestamp})">
+          <img src="${s.dataUrl}" alt="${s.id}">
+          <div class="history-tag">${s.id}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectHistoryItem(idx) {
+      const item = sessionSightings[idx];
+      if (!item) return;
+      selectedFile = item.file;
+      dropZone.classList.add('has-image');
+      previewImg.src = item.dataUrl;
+      previewWrapper.style.display = 'block';
+      renderBiometricResult(item.data);
+      document.querySelectorAll('.history-item').forEach((el, i) => {
+        el.classList.toggle('active', i === idx);
+      });
+    }
+
+    // ── Copy Z-Hash ──
+    function copyZHash() {
+      const hex = document.getElementById('zhashHex').textContent.trim();
+      if (!hex) return;
+      navigator.clipboard.writeText(hex).then(() => {
+        const btn = document.getElementById('copyZHashBtn');
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i data-lucide="check" style="width:12px; color: #10b981;"></i> Copied!';
+        lucide.createIcons();
+        setTimeout(() => { btn.innerHTML = orig; lucide.createIcons(); }, 2000);
+      });
+    }
+
+    // ── Accordion Details ──
+    function toggleDetailsAccordion() {
+      const content = document.getElementById('detailsContent');
+      const chevron = document.getElementById('accordionChevron');
+      if (content.style.display === 'block') {
+        content.style.display = 'none';
+        chevron.style.transform = 'rotate(0deg)';
+      } else {
+        content.style.display = 'block';
+        chevron.style.transform = 'rotate(180deg)';
+      }
+    }
+
     // ── Execute Analysis ──
     async function executeAnalysis() {
+      // Validate file selection
       if (!selectedFile) {
+        logConsole('✗ No file selected');
         alert("Please select or drop a zebra sighting photo first.");
         return;
       }
 
-      runAnalysisBtn.classList.add('loading');
-      runAnalysisBtn.innerHTML = '<i data-lucide="loader-2" style="width:16px;" class="spin"></i> Analyzing Stripes...';
-      lucide.createIcons();
-      scanOverlay.style.display = 'block';
-      statusBadge.textContent = 'EXECUTING';
-      statusBadge.className = 'badge';
-      resultContainer.style.display = 'none';
+      if (!(selectedFile instanceof File)) {
+        logConsole(`✗ Invalid file object type: ${typeof selectedFile}`);
+        alert("File selection is invalid. Please refresh and try again.");
+        return;
+      }
 
+      if (!selectedFile.type.startsWith('image/')) {
+        logConsole(`✗ Not an image file: ${selectedFile.type}`);
+        alert("Please upload an image file (JPEG, PNG, or WEBP).");
+        return;
+      }
+
+      // Prepare form
       const queryOrgB = document.getElementById('queryOrgB').checked;
       const formData = new FormData();
       formData.append('file', selectedFile);
       formData.append('query_org_b', queryOrgB ? 'true' : 'false');
 
+      logConsole(`▸ Sending image: ${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB) to server...`);
+
+      // UI state
+      runAnalysisBtn.classList.add('loading');
+      runAnalysisBtn.disabled = true;
+      runAnalysisBtn.innerHTML = '<i data-lucide="loader-2" style="width:16px;" class="spin"></i> Analyzing Biometric Stripes...';
+      lucide.createIcons();
+      scanOverlay.style.display = 'block';
+      statusBadge.textContent = 'PROCESSING';
+      statusBadge.className = 'badge';
+      resultContainer.style.display = 'none';
+
       const delay = ms => new Promise(res => setTimeout(res, ms));
 
       try {
         setPipeStep(1);
-        logConsole('▸ Step 1: Ingesting image and initializing ZebraDetector...');
-        await delay(300);
+        logConsole('▸ Step 1: Ingesting image payload & validating ROI...');
+        await delay(150);
 
         setPipeStep(2);
-        logConsole('▸ Step 2: Detecting stripe ROI & running species classifier...');
-        await delay(400);
+        logConsole('▸ Step 2: YOLO Zebra Detector & Species Classifier execution...');
+        await delay(200);
 
         setPipeStep(3);
-        logConsole('▸ Step 3: Extracting 512-d MegaDescriptor embedding vector...');
-        const fetchPromise = fetch('/identify', { method: 'POST', body: formData }).then(r => r.json());
-        await delay(400);
+        logConsole('▸ Step 3: Extracting 512-D MegaDescriptor ViT embedding...');
+        const fetchPromise = fetch('/identify', { method: 'POST', body: formData }).then(async r => {
+          if (!r.ok) {
+            const errorText = await r.text();
+            throw new Error(`HTTP ${r.status}: ${errorText}`);
+          }
+          return r.json();
+        });
+        await delay(250);
 
         setPipeStep(4);
-        logConsole('▸ Step 4: Quantizing embedding → 256b Z-Hash binary code...');
-        await delay(300);
+        logConsole('▸ Step 4: Quantizing embedding to 256-bit Z-Hash binary code...');
+        await delay(150);
 
         setPipeStep(5);
-        logConsole('▸ Step 5: Querying federated FAISS shard index...');
+        logConsole('▸ Step 5: Querying persistent FAISS binary Hamming index...');
         const data = await fetchPromise;
 
-        // Display results
+        // Render result & update UI
         setPipeStep(6);
         scanOverlay.style.display = 'none';
+        runAnalysisBtn.disabled = false;
         runAnalysisBtn.classList.remove('loading');
         runAnalysisBtn.innerHTML = '<i data-lucide="sparkles" style="width:16px;"></i> Execute Biometric Match';
         lucide.createIcons();
-        statusBadge.textContent = 'MATCH VERIFIED';
-        statusBadge.className = 'badge badge-emerald';
-
-        resultContainer.style.display = 'flex';
 
         const det = (data.detections && data.detections[0]) ? data.detections[0] : null;
-        const local = data.local_match;
-
-        if (det) {
-          document.getElementById('resIndivId').textContent = det.individual_id;
-          document.getElementById('resSpecies').textContent = det.species_name;
-          document.getElementById('resScore').textContent = Math.round(det.raw_similarity_score * 100) + '%';
-          document.getElementById('resMatchBucket').textContent = det.match_confidence;
-          document.getElementById('zhashHex').textContent = det.z_hash_hex || 'e4a91b8f3c7d2e0f4a8b9c1d2e3f4a5b...';
-          document.getElementById('auditShard').textContent = det.organization_shard;
-          if (det.heatmap_b64) {
-            document.getElementById('heatmapImg').src = 'data:image/png;base64,' + det.heatmap_b64;
-          }
-        } else if (local) {
-          document.getElementById('resIndivId').textContent = local.record_id;
-          document.getElementById('resMatchBucket').textContent = local.match_bucket;
-          document.getElementById('auditLatency').textContent = local.latency_ms + ' ms';
-        }
-
-        if (data.audit) {
-          document.getElementById('auditLatency').textContent = data.audit.total_pipeline_ms + ' ms';
-          document.getElementById('auditBytes').textContent = data.audit.bytes_sent_to_org_b + ' Bytes';
-        }
-
-        logConsole('✓ Pipeline complete. Match displayed above.');
+        renderBiometricResult(data);
+        appendToHistory(selectedFile, det, data);
 
       } catch (err) {
-        logConsole(`✗ ERROR: ${err.message}`);
+        logConsole(`✗ BIOMETRIC ENGINE ERROR: ${err.message}`);
         scanOverlay.style.display = 'none';
+        runAnalysisBtn.disabled = false;
         runAnalysisBtn.classList.remove('loading');
         runAnalysisBtn.innerHTML = '<i data-lucide="refresh-cw" style="width:16px;"></i> Retry Match';
         lucide.createIcons();
@@ -1438,6 +1783,304 @@
         statusBadge.style.color = '#ef4444';
       }
     }
+
+    // ── Render Result UI ──
+    function renderBiometricResult(data) {
+      resultContainer.style.display = 'flex';
+
+      const det = (data.detections && data.detections[0]) ? data.detections[0] : null;
+      const local = data.local_match;
+      const audit = data.audit || {};
+
+      const resBucketEl = document.getElementById('resMatchBucket');
+      const resIdEl = document.getElementById('resIndivId');
+      const resSpeciesEl = document.getElementById('resSpecies');
+      const resScoreEl = document.getElementById('resScore');
+      const resMetricEl = document.getElementById('resMetricLabel');
+
+      const compBox = document.getElementById('compBox');
+      const refImg = document.getElementById('refImg');
+      const refBadge = document.getElementById('refBadge');
+      const sightingImg = document.getElementById('sightingImg');
+      const sightingBadge = document.getElementById('sightingBadge');
+      const compBannerText = document.getElementById('compBannerText');
+
+      window._currentReviewContext = det;
+
+      const noZebraCard = document.getElementById('noZebraCard');
+      const zhashContainer = document.getElementById('zhashContainer');
+      const auditGrid = document.getElementById('auditGrid');
+      const detailsAccordion = document.getElementById('detailsAccordion');
+      const detailsContent = document.getElementById('detailsContent');
+      const exportReportBtn = document.getElementById('exportReportBtn');
+      const hmBox = document.getElementById('heatmapBox');
+      const reviewBox = document.getElementById('reviewActionBox');
+
+      if (!det || data.status === 'no_detection' || data.status === 'non_zebra_detected') {
+        resIdEl.textContent = 'NO ZEBRA DETECTED';
+        resSpeciesEl.textContent = 'Please upload a photo of a zebra';
+        resScoreEl.textContent = '0%';
+        resMetricEl.textContent = 'Zebra Biometrics';
+
+        resBucketEl.textContent = 'NO ZEBRA DETECTED';
+        resBucketEl.className = 'badge';
+        resBucketEl.style.background = 'rgba(239, 68, 68, 0.15)';
+        resBucketEl.style.color = '#ef4444';
+        resBucketEl.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+
+        statusBadge.textContent = 'NO ZEBRA DETECTED';
+        statusBadge.className = 'badge';
+        statusBadge.style.background = 'rgba(239, 68, 68, 0.15)';
+        statusBadge.style.color = '#ef4444';
+        statusBadge.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+
+        if (noZebraCard) noZebraCard.style.display = 'block';
+        if (compBox) compBox.style.display = 'none';
+        if (reviewBox) reviewBox.style.display = 'none';
+        if (hmBox) hmBox.style.display = 'none';
+        if (zhashContainer) zhashContainer.style.display = 'none';
+        if (auditGrid) auditGrid.style.display = 'none';
+        if (detailsAccordion) detailsAccordion.style.display = 'none';
+        if (detailsContent) detailsContent.style.display = 'none';
+        if (exportReportBtn) exportReportBtn.style.display = 'none';
+
+        logConsole(`⚠️ Rejection: No zebra detected.`);
+        lucide.createIcons();
+        return;
+      }
+
+      // Valid Zebra Detected -> Restore full biometric containers
+      if (noZebraCard) noZebraCard.style.display = 'none';
+      if (compBox) compBox.style.display = 'flex';
+      if (zhashContainer) zhashContainer.style.display = 'block';
+      if (auditGrid) auditGrid.style.display = 'grid';
+      if (detailsAccordion) detailsAccordion.style.display = 'flex';
+      if (exportReportBtn) exportReportBtn.style.display = 'block';
+
+      if (det) {
+        const isNew = det.is_new || det.match_status === 'NEW_REGISTRATION';
+        const needsReview = det.needs_review || det.match_status === 'NEEDS_REVIEW';
+        const matchedId = det.individual_id;
+        const scorePct = Math.round(det.raw_similarity_score * 100);
+        const hDist = det.hamming_distance != null ? det.hamming_distance : Math.round((1 - det.raw_similarity_score) * 256);
+
+        resIdEl.textContent = matchedId;
+        resSpeciesEl.textContent = det.species_name;
+        resScoreEl.textContent = scorePct + '%';
+        resMetricEl.textContent = det.metric_name || 'Hamming Similarity (256-bit Z-Hash)';
+
+        const reviewCandId = document.getElementById('reviewCandidateId');
+        const reviewBits = document.getElementById('reviewBitsDiff');
+        const reviewFeedback = document.getElementById('reviewFeedback');
+        const reviewBtnGroup = document.getElementById('reviewBtnGroup');
+
+        if (reviewFeedback) reviewFeedback.style.display = 'none';
+        if (reviewBtnGroup) reviewBtnGroup.style.display = 'flex';
+
+        // Status Badge & Banner 3-Tier Styling
+        if (needsReview) {
+          resBucketEl.textContent = 'NEEDS HUMAN REVIEW';
+          resBucketEl.className = 'badge';
+          resBucketEl.style.background = 'rgba(245, 158, 11, 0.18)';
+          resBucketEl.style.color = '#f59e0b';
+          resBucketEl.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+
+          statusBadge.textContent = 'NEEDS HUMAN REVIEW';
+          statusBadge.className = 'badge';
+          statusBadge.style.background = 'rgba(245, 158, 11, 0.18)';
+          statusBadge.style.color = '#f59e0b';
+          statusBadge.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+
+          compBannerText.innerHTML = `⚠️ AMBIGUOUS MATCH (${scorePct}% SIMILARITY, ${hDist} BITS DIFFERENT) — HUMAN BIOLOGIST INSPECTION REQUIRED`;
+          compBox.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+
+          if (reviewBox) {
+            reviewBox.style.display = 'block';
+            if (reviewCandId) reviewCandId.textContent = matchedId;
+            if (reviewBits) reviewBits.textContent = `${hDist} bits difference (${scorePct}% similarity)`;
+          }
+        } else if (isNew) {
+          resBucketEl.textContent = 'NEW INDIVIDUAL';
+          resBucketEl.className = 'badge';
+          resBucketEl.style.background = 'rgba(59, 130, 246, 0.15)';
+          resBucketEl.style.color = '#3b82f6';
+          resBucketEl.style.borderColor = 'rgba(59, 130, 246, 0.3)';
+
+          statusBadge.textContent = 'NEW INDIVIDUAL';
+          statusBadge.className = 'badge';
+          statusBadge.style.background = 'rgba(59, 130, 246, 0.15)';
+          statusBadge.style.color = '#3b82f6';
+          statusBadge.style.borderColor = 'rgba(59, 130, 246, 0.3)';
+
+          compBannerText.textContent = `NEW INDIVIDUAL REGISTRATION — ENROLLED AS ${matchedId} IN DATABASE`;
+          compBox.style.borderColor = 'rgba(59, 130, 246, 0.3)';
+          if (reviewBox) reviewBox.style.display = 'none';
+        } else {
+          resBucketEl.textContent = 'MATCH VERIFIED';
+          resBucketEl.className = 'badge badge-emerald';
+          resBucketEl.style.background = '';
+          resBucketEl.style.color = '';
+          resBucketEl.style.borderColor = '';
+
+          statusBadge.textContent = 'MATCH VERIFIED';
+          statusBadge.className = 'badge badge-emerald';
+          statusBadge.style.background = '';
+          statusBadge.style.color = '';
+          statusBadge.style.borderColor = '';
+
+          compBannerText.textContent = `SAME INDIVIDUAL IDENTIFIED — PERSISTENT BIOMETRIC VERIFICATION (${scorePct}% SIMILARITY)`;
+          compBox.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+          if (reviewBox) reviewBox.style.display = 'none';
+        }
+
+        // Side-by-side Comparison
+        sightingImg.src = det.crop_b64 || previewImg.src;
+        sightingBadge.textContent = matchedId + ' (Field Photo)';
+
+        if (det.reference_image_b64) {
+          refImg.src = det.reference_image_b64;
+          refBadge.textContent = matchedId + ' (Enrolled)';
+        } else {
+          refImg.src = det.crop_b64 || previewImg.src;
+          refBadge.textContent = matchedId + ' (Reference)';
+        }
+
+        // Stripe Heatmap Activation
+        const hmBox = document.getElementById('heatmapBox');
+        const hmImg = document.getElementById('heatmapImg');
+        if (det && det.heatmap_b64) {
+          hmImg.src = det.heatmap_b64.startsWith('data:') 
+            ? det.heatmap_b64 
+            : ('data:image/png;base64,' + det.heatmap_b64);
+          hmImg.style.display = 'block';
+          if (hmBox) hmBox.style.display = 'block';
+        } else {
+          hmImg.src = '';
+          hmImg.style.display = 'none';
+          if (hmBox) hmBox.style.display = 'none';
+        }
+
+        // Z-Hash Code
+        document.getElementById('zhashHex').textContent = det.z_hash_hex || '0000000000000000000000000000000000000000000000000000000000000000';
+
+        // Audit grid metrics
+        document.getElementById('auditLatency').textContent = (det.latency_ms || audit.total_pipeline_ms) + ' ms';
+        document.getElementById('auditBytes').textContent = (audit.bytes_sent_to_org_b || 32) + ' Bytes';
+        document.getElementById('auditRetained').textContent = audit.raw_image_sent_to_org_b ? 'YES' : 'NO';
+        document.getElementById('auditShard').textContent = det.organization_shard || 'Local Registry (Org A)';
+        document.getElementById('auditObsCount').textContent = `Sighting #${det.observation_count || 1}`;
+        document.getElementById('auditLastSeen').textContent = det.last_seen ? det.last_seen.replace('T', ' ').replace('Z', '') : 'Just now';
+
+        // Match details table
+        document.getElementById('dtlZebraId').textContent = matchedId;
+        document.getElementById('dtlMatchStatus').textContent = det.match_status;
+      }
+
+      // Dynamic Console Log rendering from backend processing steps
+      if (audit.processing_steps && audit.processing_steps.length > 0) {
+        audit.processing_steps.forEach(st => {
+          logConsole(`▸ ${st.step} (${st.duration_ms} ms)`);
+        });
+      }
+      logConsole(`✓ Pipeline complete. Biometric result rendered for ${resIdEl.textContent}.`);
+      lucide.createIcons();
+    }
+
+
+    // ── Human Review Decision Action Handler ──
+    async function submitReviewDecision(action) {
+      const ctx = window._currentReviewContext;
+      if (!ctx) return;
+
+      const reviewBtnGroup = document.getElementById('reviewBtnGroup');
+      const reviewFeedback = document.getElementById('reviewFeedback');
+      const resBucketEl = document.getElementById('resMatchBucket');
+      const statusBadge = document.getElementById('statusBadge');
+      const resIdEl = document.getElementById('resIndivId');
+      const sightingBadge = document.getElementById('sightingBadge');
+      const refBadge = document.getElementById('refBadge');
+      const compBannerText = document.getElementById('compBannerText');
+      const compBox = document.getElementById('compBox');
+
+      if (reviewBtnGroup) reviewBtnGroup.style.display = 'none';
+      if (reviewFeedback) {
+        reviewFeedback.style.display = 'block';
+        reviewFeedback.style.background = 'rgba(255, 255, 255, 0.05)';
+        reviewFeedback.style.color = 'var(--text-secondary)';
+        reviewFeedback.textContent = 'Submitting biologist decision to registry database...';
+      }
+
+      try {
+        const resp = await fetch('/api/review/decision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: action,
+            zebra_id: ctx.individual_id,
+            z_hash_hex: ctx.z_hash_hex,
+            species: ctx.species_name,
+            image_path: ctx.image_path,
+            similarity_score: ctx.raw_similarity_score,
+            bbox: ctx.bbox,
+          })
+        });
+
+        const data = await resp.json();
+        if (resp.ok && data.status === 'ok') {
+          if (action === 'confirm') {
+            reviewFeedback.style.background = 'rgba(16, 185, 129, 0.15)';
+            reviewFeedback.style.color = '#10b981';
+            reviewFeedback.innerHTML = `<i data-lucide="check-circle" style="width:14px;vertical-align:-2px;"></i> ${data.message}`;
+
+            resBucketEl.textContent = 'MATCH VERIFIED (HUMAN CONFIRMED)';
+            resBucketEl.className = 'badge badge-emerald';
+            resBucketEl.style.background = '';
+            resBucketEl.style.color = '';
+            resBucketEl.style.borderColor = '';
+
+            statusBadge.textContent = 'MATCH VERIFIED';
+            statusBadge.className = 'badge badge-emerald';
+
+            compBannerText.textContent = `HUMAN CONFIRMED MATCH — SIGHTING LINKED TO ${data.zebra_id}`;
+            compBox.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+          } else {
+            reviewFeedback.style.background = 'rgba(59, 130, 246, 0.15)';
+            reviewFeedback.style.color = '#60a5fa';
+            reviewFeedback.innerHTML = `<i data-lucide="check-circle" style="width:14px;vertical-align:-2px;"></i> ${data.message}`;
+
+            resIdEl.textContent = data.zebra_id;
+            sightingBadge.textContent = data.zebra_id + ' (Field Photo)';
+            refBadge.textContent = data.zebra_id + ' (Enrolled)';
+
+            resBucketEl.textContent = 'NEW INDIVIDUAL (REGISTERED)';
+            resBucketEl.className = 'badge';
+            resBucketEl.style.background = 'rgba(59, 130, 246, 0.15)';
+            resBucketEl.style.color = '#3b82f6';
+            resBucketEl.style.borderColor = 'rgba(59, 130, 246, 0.3)';
+
+            statusBadge.textContent = 'NEW INDIVIDUAL';
+            statusBadge.className = 'badge';
+
+            compBannerText.textContent = `NEW INDIVIDUAL REGISTRATION — ENROLLED AS ${data.zebra_id} IN DATABASE`;
+            compBox.style.borderColor = 'rgba(59, 130, 246, 0.3)';
+          }
+          logConsole(`✓ Biologist review action '${action}' saved to registry for ${data.zebra_id}.`);
+          lucide.createIcons();
+          if (typeof loadRegistry === 'function') loadRegistry();
+        } else {
+          reviewFeedback.style.background = 'rgba(239, 68, 68, 0.15)';
+          reviewFeedback.style.color = '#ef4444';
+          reviewFeedback.textContent = 'Error: ' + (data.detail || 'Failed to submit decision');
+          if (reviewBtnGroup) reviewBtnGroup.style.display = 'flex';
+        }
+      } catch (err) {
+        reviewFeedback.style.background = 'rgba(239, 68, 68, 0.15)';
+        reviewFeedback.style.color = '#ef4444';
+        reviewFeedback.textContent = 'Network error: ' + err.message;
+        if (reviewBtnGroup) reviewBtnGroup.style.display = 'flex';
+      }
+    }
+
 
     // ── PDF Report ──
     async function generatePdfReport() {

@@ -37,7 +37,7 @@ def compute_cmc_map(
     device: torch.device,
     top_k: int = 5,
     batch_size: int = 32,
-    num_workers: int = 2,
+    num_workers: int = 0,
     save_examples_dir: str | Path | None = None,
 ) -> dict:
     """
