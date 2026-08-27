@@ -204,6 +204,13 @@ async def identify_zebra(
         # Geo Migration Analytics
         geo_data = engine.geo_tracker.generate_migration_analytics(matched_id, spec_info["species_name"]) if engine.geo_tracker else None
 
+        shard_label = "Local Registry (Org A)"
+        if query_org_b and remote_result:
+            if remote_result.match_bucket != "NO_MATCH":
+                shard_label = f"Org A + Remote Org B ({remote_result.match_bucket})"
+            else:
+                shard_label = "Local Registry (Org A) [Queried Org B: NO_MATCH]"
+
         detection_results.append({
             "detection_idx": i + 1,
             "bbox": bbox,
@@ -219,7 +226,7 @@ async def identify_zebra(
             "hamming_distance": match_info.get("hamming_distance", 0),
             "metric_name": "Hamming Similarity (256-bit Z-Hash)",
             "observation_count": match_info.get("observation_count", 1),
-            "organization_shard": "Local Registry (Org A)",
+            "organization_shard": shard_label,
             "z_hash_hex": crop_z_hash.hex(),
             "heatmap_b64": heatmap_b64,
             "crop_b64": crop_b64,
@@ -239,6 +246,14 @@ async def identify_zebra(
         {"step": "256-bit Z-Hash PCA Quantization", "duration_ms": round(t_zhash_ms, 2), "status": "COMPLETE"},
         {"step": "Persistent FAISS Binary Hamming Index Query", "duration_ms": round(t_faiss_ms, 2), "status": "COMPLETE"},
     ]
+    if query_org_b:
+        fed_bucket = remote_result.match_bucket if remote_result else "FAILED"
+        fed_lat = round(remote_result.latency_ms, 2) if remote_result else 0.0
+        processing_steps.append({
+            "step": f"Zero-Knowledge 32-Byte Z-Hash Query to Remote Org B (:8002) [{fed_bucket}]",
+            "duration_ms": fed_lat,
+            "status": "COMPLETE" if remote_result and remote_result.success else "SKIPPED",
+        })
 
     return {
         "pipeline": {
@@ -257,6 +272,14 @@ async def identify_zebra(
             "latency_ms": primary.get("latency_ms", 0.0),
             "query_id": primary.get("query_id", "QR-00000"),
         },
+        "remote_match": {
+            "org_url": settings.org_b_url,
+            "match_bucket": remote_result.match_bucket if remote_result else "NO_MATCH",
+            "record_id": remote_result.record_id if remote_result else None,
+            "latency_ms": remote_result.latency_ms if remote_result else 0.0,
+            "query_id": remote_result.query_id if remote_result else "",
+            "bytes_transmitted": remote_result.bytes_transmitted if remote_result else 0,
+        } if query_org_b else None,
         "audit": {
             "total_pipeline_ms": round(total_ms, 2),
             "bytes_sent_to_org_b": primary_zhash_bytes if query_org_b else 0,

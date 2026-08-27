@@ -42,8 +42,8 @@ SCORE_BUCKET_NO_MATCH      = "NO_MATCH"
 SCORE_BUCKET_POSSIBLE      = "POSSIBLE_MATCH"
 SCORE_BUCKET_STRONG        = "STRONG_MATCH"
 
-THRESHOLD_POSSIBLE = 0.50   # similarity ≥ this → POSSIBLE_MATCH
-THRESHOLD_STRONG   = 0.75   # similarity ≥ this → STRONG_MATCH
+THRESHOLD_POSSIBLE = 0.58   # similarity ≥ 0.58 → POSSIBLE_MATCH
+THRESHOLD_STRONG   = 0.68   # similarity ≥ 0.68 → STRONG_MATCH
 
 
 def _quantize_score(score: float) -> str:
@@ -136,10 +136,19 @@ def create_app(
     Args:
         org_id: Identifier for this organization shard (e.g. 'OrgA').
                 Falls back to ORG_ID environment variable.
-        index:  Pre-built ZebraIndex. If None, an empty in-memory index is created.
+        index:  Pre-built ZebraIndex. If None, an automatic persistent index is loaded/created.
     """
     _org_id = org_id or os.environ.get("ORG_ID", "UnknownOrg")
-    _index  = index or ZebraIndex()
+    
+    if index is not None:
+        _index = index
+    else:
+        db_file = Path(f"checkpoints/{_org_id.lower()}_registry.db")
+        idx_file = Path(f"checkpoints/{_org_id.lower()}_registry.index")
+        _index = ZebraIndex(db_path=str(db_file))
+        if idx_file.exists():
+            _index.load_index(str(idx_file))
+
     _audit_db = _get_audit_db()
 
     app = FastAPI(

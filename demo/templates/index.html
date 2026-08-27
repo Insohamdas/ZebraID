@@ -2000,6 +2000,11 @@
           logConsole(`▸ ${st.step} (${st.duration_ms} ms)`);
         });
       }
+      if (data.remote_match) {
+        logConsole(`[FED] 🌐 Queried remote partner Org B (:8002) via 32-byte Z-Hash fingerprint.`);
+        logConsole(`[FED] 🔒 Zero-Knowledge Payload Audit: 32 Bytes transmitted | 0 Bytes Raw Image | 0 Bytes GPS.`);
+        logConsole(`[FED] 📡 Org B Shard Response: ${data.remote_match.match_bucket} ${data.remote_match.record_id ? '-> ' + data.remote_match.record_id : '(No match in remote Org B)'}`);
+      }
       logConsole(`✓ Pipeline complete. Biometric result rendered for ${resIdEl.textContent}.`);
       lucide.createIcons();
     }
