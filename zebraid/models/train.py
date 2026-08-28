@@ -397,6 +397,11 @@ def train(
     accum = cfg['training']['accum_steps']
     print(f"Batch size:            {batch_sz} (accum: {accum}) -> Effective: {batch_sz * accum}")
     
+    mining_type_name = getattr(criterion, "mining_type", cfg["training"].get("triplet_mining", "hard")).upper()
+    miner_name = getattr(criterion, "miner_name", type(getattr(criterion, "miner", object())).__name__)
+    print(f"Mining strategy:       {mining_type_name}")
+    print(f"Miner:                 {miner_name}")
+    
     if mode == "zebraid":
         k_instances = 2
         p_a = max(1, int(batch_sz * 0.5) // k_instances)
@@ -433,7 +438,7 @@ def train(
             
         t_data_start = time.time()
 
-        for step, (images, individual_ids, _) in enumerate(train_loader):
+        for step, (images, individual_ids, pop_labels) in enumerate(train_loader):
             data_wait_time += time.time() - t_data_start
             t_comp_start = time.time()
             
@@ -441,6 +446,11 @@ def train(
             individual_ids = individual_ids.to(device, non_blocking=True)
             batch_size     = images.size(0)
             num_images_processed += batch_size
+
+            if step == 0 and epoch == 1 and mode == "zebraid":
+                n_pop_a = (pop_labels == POP_A).sum().item()
+                n_pop_b = (pop_labels == POP_B).sum().item()
+                print(f"  [Batch Sample Verification] Batch size: {batch_size} | Plains Zebra (Pop A): {n_pop_a} | Grevy's Zebra (Pop B): {n_pop_b}")
 
             with torch.amp.autocast(amp_device_type, enabled=use_amp):
                 embeddings = model(images)

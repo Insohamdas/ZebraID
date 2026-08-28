@@ -44,6 +44,7 @@ class TripletLossWithMining(nn.Module):
             )
 
         self.loss_fn = losses.TripletMarginLoss(margin=margin)
+        self.mining_type = mining_type
 
         if mining_type == "hard":
             self.miner = miners.BatchHardMiner()
@@ -53,6 +54,8 @@ class TripletLossWithMining(nn.Module):
             self.miner = miners.BatchEasyHardMiner(neg_strategy="easy")
         else:
             raise ValueError(f"Unknown mining_type: {mining_type}")
+
+        self.miner_name = type(self.miner).__name__
 
     def forward(
         self, embeddings: torch.Tensor, labels: torch.Tensor
