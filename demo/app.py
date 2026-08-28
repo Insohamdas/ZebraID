@@ -29,10 +29,9 @@ logger = logging.getLogger("zebraid.coordinator")
 # ── Application Factory & Lifespan ────────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initializes models and resources on startup with instant non-blocking port binding."""
-    import asyncio
+    """Initializes models and resources on startup."""
+    engine.initialize()
     logger.info(f"ZebraID Coordinator ready on {settings.host}:{settings.port}")
-    asyncio.create_task(asyncio.to_thread(engine.initialize))
     yield
     logger.info("ZebraID Coordinator shutting down.")
 

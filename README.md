@@ -1,14 +1,3 @@
----
-title: ZebraID - Biometric Zebra Identification System
-emoji: 🦓
-colorFrom: yellow
-colorTo: green
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
----
-
 # ZebraID: Continental-Scale Biometric Zebra Re-Identification
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
