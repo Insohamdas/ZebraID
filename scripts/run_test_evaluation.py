@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 import numpy as np
 import scipy.stats as st
+import yaml
 
 try:
     import matplotlib
@@ -78,9 +79,32 @@ def run_all_test_evaluations(
     seeds: list[int] = [42, 43, 44],
     config_path: str = "configs/default.yaml",
     backbone: str = "megadescriptor",
-    results_dir: str = "results",
+    results_dir: str = "results/evaluation_v2",
+    mode: str = "zebraid",
 ):
+    with open(config_path) as config_file:
+        cfg = yaml.safe_load(config_file)
+    split_seed = cfg.get("datasets", {}).get("split_seed", 42)
+    minimum_images = cfg.get("data", {}).get("min_images_per_individual", 2)
+
+    checkpoint_root = REPO_ROOT / cfg.get("paths", {}).get("checkpoint_dir", "checkpoints")
+    checkpoint_paths = {}
+    for seed in seeds:
+        candidates = [checkpoint_root / mode / backbone / f"seed{seed}" / "best_model.pt"]
+        if (
+            backbone == "megadescriptor" and mode == "zebraid"
+            and checkpoint_root == REPO_ROOT / "checkpoints"
+            and not cfg.get("data", {}).get("source_photo_disjoint", False)
+        ):
+            candidates.append(REPO_ROOT / "models" / f"zebraid_mega_seed{seed}" / "best_model.pt")
+        checkpoint_paths[seed] = next((path for path in candidates if path.is_file()), candidates[0])
+    missing = [str(path) for path in checkpoint_paths.values() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError("Missing checkpoints for the requested seeds:\n" + "\n".join(missing))
+
     results_path = REPO_ROOT / results_dir
+    if mode != "zebraid":
+        results_path /= mode
     results_path.mkdir(parents=True, exist_ok=True)
     plots_dir = results_path / "test_plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
@@ -97,35 +121,26 @@ def run_all_test_evaluations(
     seed_results = {}
     file_hashes_before = {}
 
-    # Snapshot integrity hashes of existing artifacts to guarantee zero overwrite
-    for seed in seeds:
-        seed_dir = REPO_ROOT / "checkpoints" / "zebraid" / backbone / f"seed{seed}"
-        for filename in ["best_model.pt", "final_metrics.json", "training_log.csv"]:
-            p = seed_dir / filename
-            if p.exists():
-                file_hashes_before[str(p)] = compute_file_hash(p)
+    for seed, checkpoint in checkpoint_paths.items():
+        for filename in ("best_model.pt", "final_metrics.json", "training_log.csv"):
+            path = checkpoint.with_name(filename)
+            if path.is_file():
+                file_hashes_before[str(path)] = compute_file_hash(path)
 
     start_time = time.time()
-
-    for seed in seeds:
-        seed_dir = REPO_ROOT / "checkpoints" / "zebraid" / backbone / f"seed{seed}"
-        ckpt_path = seed_dir / "best_model.pt"
-
-        if not ckpt_path.exists():
-            print(f"⚠️ Checkpoint not found for seed {seed} at {ckpt_path}. Skipping.")
-            continue
-
-        print(f"\n🚀 Evaluating Seed {seed} on Held-Out Test Split...")
+    for seed, checkpoint in checkpoint_paths.items():
+        print(f"\nEvaluating seed {seed} on the test split")
         metrics = evaluate_held_out_test(
-            checkpoint_path=ckpt_path,
+            checkpoint_path=checkpoint,
             config_path=config_path,
-            split_seed=42,  # Fixed split seed for dataset invariance
-            min_images_per_individual=2,
+            split_seed=split_seed,
+            min_images_per_individual=minimum_images,
             backbone_name=backbone,
-            output_dir=seed_dir,
+            output_dir=results_path / f"seed{seed}",
             save_examples=True,
             save_plots=True,
         )
+        metrics["checkpoint_sha256"] = file_hashes_before[str(checkpoint)]
         seed_results[seed] = metrics
 
     elapsed_total = time.time() - start_time
@@ -168,7 +183,8 @@ def run_all_test_evaluations(
     aggregate_summary = {
         "evaluation_scope": "FINAL_HELD_OUT_TEST_EVALUATION",
         "evaluated_seeds": list(seed_results.keys()),
-        "fixed_split_seed": 42,
+        "training_mode": mode,
+        "fixed_split_seed": split_seed,
         "backbone": backbone,
         "n_seeds": len(seed_results),
         "population_a": {
@@ -341,7 +357,8 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44], help="Random seeds to evaluate")
     parser.add_argument("--config", type=str, default="configs/default.yaml", help="Path to config YAML")
     parser.add_argument("--backbone", type=str, default="megadescriptor", choices=["megadescriptor", "resnet50"])
-    parser.add_argument("--results_dir", type=str, default="results", help="Directory to save aggregated results")
+    parser.add_argument("--results_dir", type=str, default="results/evaluation_v2", help="Directory to save aggregated results")
+    parser.add_argument("--mode", choices=["zebraid", "baseline_a", "baseline_x"], default="zebraid")
     args = parser.parse_args()
 
     run_all_test_evaluations(
@@ -349,6 +366,7 @@ def main():
         config_path=args.config,
         backbone=args.backbone,
         results_dir=args.results_dir,
+        mode=args.mode,
     )
 
 

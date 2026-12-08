@@ -31,6 +31,7 @@ except ImportError:
     plt = None
 
 from zebraid.data.loaders import build_datasets
+from zebraid.data.splits import dataset_split_options
 from zebraid.data.transforms import eval_transforms
 from zebraid.models.backbone import build_embedder, ZebraEmbedder
 from zebraid.models.evaluate import compute_cmc_map
@@ -151,6 +152,7 @@ def evaluate_held_out_test(
         transform=t_eval,
         split_seed=split_seed,
         min_images_per_individual=min_images_per_individual,
+        **dataset_split_options(cfg),
     )
 
     # Build train and val datasets solely for strict zero-leakage assertions
@@ -159,13 +161,18 @@ def evaluate_held_out_test(
         transform=None,
         split_seed=split_seed,
         min_images_per_individual=min_images_per_individual,
+        **dataset_split_options(cfg),
     )
     ds_a_val, ds_b_val = build_datasets(
         "val",
         transform=None,
         split_seed=split_seed,
         min_images_per_individual=min_images_per_individual,
+        **dataset_split_options(cfg),
     )
+
+    if not len(ds_a_test) or not len(ds_b_test):
+        raise ValueError("Both test populations must contain eligible samples. Check dataset paths and split settings.")
 
     # ── Strict Zero-Leakage Identity Assertions ───────────────────────────────
     a_tr = set(ds_a_train.individual_ids)
@@ -195,6 +202,18 @@ def evaluate_held_out_test(
     print(f"   • Pop B (Mpala Grevy's Zebra):     {len(ds_b_test)} queries across {len(b_te)} identities")
     print("----------------------------------------------------------------------\n")
 
+    photo_sets = [
+        {sample["file_path"] for sample in dataset.samples}
+        for dataset in (ds_a_train, ds_a_val, ds_a_test)
+    ]
+    photo_overlap = {
+        "train_val": len(photo_sets[0] & photo_sets[1]),
+        "train_test": len(photo_sets[0] & photo_sets[2]),
+        "val_test": len(photo_sets[1] & photo_sets[2]),
+    }
+    if dataset_split_options(cfg)["source_photo_disjoint"] and any(photo_overlap.values()):
+        raise ValueError(f"GZGC source-photo overlap: {photo_overlap}")
+
     # ── Evaluate Population A ─────────────────────────────────────────────────
     examples_dir = out_dir / "test_retrieval_examples"
     print("🔍 Evaluating Population A (GZGC Plains Zebra) on held-out test split...")
@@ -222,6 +241,9 @@ def evaluate_held_out_test(
     test_metrics = {
         "evaluation_type": "HELD_OUT_TEST_EVALUATION",
         "checkpoint_path": str(ckpt_path),
+        "ranking_protocol": "leave_one_out_v2",
+        "gzgc_source_photo_disjoint": dataset_split_options(cfg)["source_photo_disjoint"],
+        "gzgc_source_photo_overlap": photo_overlap,
         "backbone": backbone_name,
         "split_seed": split_seed,
         "min_images_per_individual": min_images_per_individual,

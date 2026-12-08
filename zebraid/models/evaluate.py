@@ -29,6 +29,7 @@ from PIL import Image
 
 from zebraid.data.dataset import ZebraDataset
 from zebraid.models.backbone import ZebraEmbedder
+from zebraid.models.ranking import average_precision, rank_other_samples
 
 
 def compute_cmc_map(
@@ -72,7 +73,7 @@ def compute_cmc_map(
             all_embeddings.append(embs)
             all_labels.extend(individual_ids.tolist())
 
-    embeddings = np.concatenate(all_embeddings, axis=0)  # (N, D)
+    embeddings = np.concatenate(all_embeddings, axis=0) if all_embeddings else np.empty((0, 0))
     labels = np.array(all_labels)                         # (N,)
 
     # ── Evaluation Safety Check ──────────────────────────────────────────────
@@ -109,7 +110,6 @@ def compute_cmc_map(
 
         # Cosine similarity against all gallery items (embeddings are L2-normalized)
         sims = embeddings @ query_emb     # (N,)
-        sims[i] = -1.0                    # exclude query itself
 
         if not np.isfinite(sims).all():
             raise RuntimeError(
@@ -117,7 +117,7 @@ def compute_cmc_map(
                 f"contains NaN or Inf values."
             )
 
-        sorted_idx = np.argsort(-sims)    # descending
+        sorted_idx = rank_other_samples(-sims, i)
         sorted_labels = labels[sorted_idx]
 
         # CMC
@@ -136,15 +136,7 @@ def compute_cmc_map(
         if is_rk:
             rankk_correct_all += 1
 
-        # Average Precision
-        match_positions = np.where(matches)[0] + 1  # 1-indexed
-        if len(match_positions) > 0:
-            precision_at_k = [
-                (j + 1) / pos for j, pos in enumerate(match_positions)
-            ]
-            ap = float(np.mean(precision_at_k))
-        else:
-            ap = 0.0
+        ap = average_precision(matches)
         ap_sum_all += ap
 
         if is_multi:
@@ -160,11 +152,13 @@ def compute_cmc_map(
             ap_sum_multi += ap
 
         # Save retrieval examples
-        if save_examples_dir is not None and i < 20 and plt is not None:
+        if save_examples_dir is not None and i < 20 and plt is not None and len(sorted_idx):
             out_dir = Path(save_examples_dir)
             out_dir.mkdir(parents=True, exist_ok=True)
             
-            fig, axes = plt.subplots(1, top_k + 1, figsize=(3 * (top_k + 1), 3))
+            n_examples = min(top_k, len(sorted_idx))
+            fig, axes = plt.subplots(1, n_examples + 1, figsize=(3 * (n_examples + 1), 3), squeeze=False)
+            axes = axes[0]
             
             # Query image
             q_sample = dataset.samples[i]
@@ -178,7 +172,7 @@ def compute_cmc_map(
             axes[0].axis("off")
             
             # Top-k retrieved images
-            for k in range(top_k):
+            for k in range(n_examples):
                 ret_idx = sorted_idx[k]
                 ret_label = sorted_labels[k]
                 ret_sample = dataset.samples[ret_idx]

@@ -37,6 +37,7 @@ from PIL import Image
 from torch.utils.data import Dataset
 
 from zebraid.data.dataset import POP_A, POP_B
+from zebraid.data.splits import GZGC_CATEGORY_ID_ZEBRA, gzgc_split
 
 Split = Literal["train", "val", "test"]
 
@@ -51,9 +52,6 @@ def _resolve_gzgc_root() -> Path:
         if p.exists():
             return p
     return Path("data/gzgc.coco")
-
-GZGC_CATEGORY_ID_ZEBRA = 1   # category_id 1 = zebra_plains
-
 
 class GZGCDataset(Dataset):
     """
@@ -97,6 +95,7 @@ class GZGCDataset(Dataset):
         transform:      Optional[Callable] = None,
         min_images_per_individual: int = 2,
         individual_id_offset: int = 0,
+        source_photo_disjoint: bool = False,
     ) -> None:
         super().__init__()
         # Resolve root lazily so os.chdir() in Colab is respected
@@ -109,67 +108,22 @@ class GZGCDataset(Dataset):
         self.transform = transform
         self.individual_id_offset = individual_id_offset
 
-        # ── Load COCO annotations ────────────────────────────────────────────
-        with open(self.ann_file) as f:
-            coco = json.load(f)
-
-        # image_id → file_name
-        id_to_fname = {img["id"]: img["file_name"] for img in coco["images"]}
-
-        # Group annotations by individual name (zebra only)
-        name_to_samples: dict[str, list[dict]] = defaultdict(list)
-        for ann in coco["annotations"]:
-            if ann.get("category_id") != GZGC_CATEGORY_ID_ZEBRA:
-                continue
-            fname = id_to_fname.get(ann["image_id"])
-            if fname is None:
-                continue
-            name_to_samples[ann["name"]].append({
-                "file_path": self.image_dir / fname,
-                "bbox":      ann.get("bbox"),          # [x, y, w, h]
-                "viewpoint": ann.get("viewpoint", ""),
-                "ann_id":    ann["id"],
-            })
-
-        # ── Filter by min images ─────────────────────────────────────────────
-        name_to_samples = {
-            k: v for k, v in name_to_samples.items()
-            if len(v) >= min_images_per_individual
-        }
-
-        # ── Stratified individual-level split ────────────────────────────────
-        all_names = sorted(name_to_samples.keys())
-        rng = random.Random(split_seed)
-        rng.shuffle(all_names)
-
-        n       = len(all_names)
-        n_train = int(n * train_ratio)
-        n_val   = int(n * val_ratio)
-
-        split_map = {
-            "train": all_names[:n_train],
-            "val":   all_names[n_train : n_train + n_val],
-            "test":  all_names[n_train + n_val :],
-        }
-        selected = split_map[split]
-
-        # ── Assign globally-stable integer IDs ────────────────────────────────
-        # Use position in the FULL sorted name list so that every split
-        # assigns non-overlapping IDs — train gets 0..n_train-1,
-        # val gets n_train..n_train+n_val-1, etc.
-        all_names_sorted = sorted(name_to_samples.keys())
-        global_name_to_int: dict[str, int] = {
-            name: (i + individual_id_offset)
-            for i, name in enumerate(all_names_sorted)
-        }
+        splits, all_names = gzgc_split(
+            self.ann_file, split_seed, train_ratio, val_ratio,
+            min_images_per_individual, source_photo_disjoint,
+        )
+        selected = splits[split]
+        global_name_to_int = {name: i + individual_id_offset for i, name in enumerate(all_names)}
 
         # ── Build flat sample list ───────────────────────────────────────────
         self.samples: list[dict] = []
         for name in selected:
             gid = global_name_to_int[name]
-            for s in name_to_samples[name]:
+            for s in selected[name]:
                 self.samples.append({
-                    "file_path":      s["file_path"],
+                    "file_path":      self.image_dir / s["file_name"],
+                    "source_image_id": s["image_id"],
+                    "ann_id":         s["ann_id"],
                     "bbox":           s["bbox"],
                     "viewpoint":      s["viewpoint"],
                     "individual_id":  gid,
@@ -366,6 +320,7 @@ def build_datasets(
     min_images_per_individual: int = 2,
     gzgc_root:   Optional[str | Path] = None,
     grevys_root: Optional[str | Path] = None,
+    source_photo_disjoint: bool = False,
 ) -> tuple["GZGCDataset", "GrevysDataset"]:
     """
     Build GZGC (Pop A) and Grevy's (Pop B) datasets for the given split.
@@ -392,7 +347,10 @@ def build_datasets(
         min_images_per_individual=min_images_per_individual,
     )
 
-    ds_a = GZGCDataset(root=gzgc_root, split=split, transform=transform, **split_kw)
+    ds_a = GZGCDataset(
+        root=gzgc_root, split=split, transform=transform,
+        source_photo_disjoint=source_photo_disjoint, **split_kw,
+    )
 
     # Count total GZGC individuals across ALL splits to set the Grevy's offset.
     import json as _json

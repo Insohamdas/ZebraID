@@ -13,6 +13,7 @@ paths:
 data:
   use_horizontal_flip: false
   min_images_per_individual: 2
+  source_photo_disjoint: false              # Enable for new GZGC runs and their evaluation
 
 datasets:
   population_a:

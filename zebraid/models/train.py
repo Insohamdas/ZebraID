@@ -164,6 +164,7 @@ def train(
     if split_seed is None:
         split_seed = int(cfg.get("datasets", {}).get("split_seed", 42))
 
+    cfg.setdefault("datasets", {})["split_seed"] = split_seed
     seed_everything(seed)
 
     # ── Set env var to reduce CUDA memory fragmentation ──────────────────────
@@ -210,6 +211,7 @@ def train(
 
     # ── Build datasets ────────────────────────────────────────────────────────
     from zebraid.data.loaders import build_datasets
+    from zebraid.data.splits import dataset_split_options
     img_size = cfg["model"].get("img_size", 384 if backbone_name == "megadescriptor" else 224)
     use_flip = cfg.get("data", {}).get("use_horizontal_flip", False)
     min_images = cfg.get("data", {}).get("min_images_per_individual", 2)
@@ -217,14 +219,26 @@ def train(
     t_eval   = eval_transforms(img_size)
 
     ds_a_train, ds_b_train = build_datasets(
-        "train", transform=t_train, split_seed=split_seed, min_images_per_individual=min_images
+        "train", transform=t_train, split_seed=split_seed,
+        min_images_per_individual=min_images, **dataset_split_options(cfg),
     )
     ds_a_val,   ds_b_val   = build_datasets(
-        "val",   transform=t_eval,  split_seed=split_seed, min_images_per_individual=min_images
+        "val",   transform=t_eval,  split_seed=split_seed,
+        min_images_per_individual=min_images, **dataset_split_options(cfg),
     )
     ds_a_test,  ds_b_test  = build_datasets(
-        "test",  transform=t_eval,  split_seed=split_seed, min_images_per_individual=min_images
+        "test",  transform=t_eval,  split_seed=split_seed,
+        min_images_per_individual=min_images, **dataset_split_options(cfg),
     )
+
+    required_datasets = [("GZGC train", ds_a_train), ("GZGC validation", ds_a_val)]
+    if mode == "zebraid":
+        required_datasets.append(("Mpala train", ds_b_train))
+    if mode in ("zebraid", "baseline_x"):
+        required_datasets.append(("Mpala validation", ds_b_val))
+    empty = [label for label, dataset in required_datasets if not len(dataset)]
+    if empty:
+        raise ValueError("No eligible samples for " + ", ".join(empty) + ". Check dataset paths and split settings.")
 
     # ── Rigorous Identity Leakage Assertions ─────────────────────────────────
     a_tr, a_va, a_te = set(ds_a_train.individual_ids), set(ds_a_val.individual_ids), set(ds_a_test.individual_ids)
