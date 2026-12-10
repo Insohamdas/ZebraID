@@ -1,6 +1,6 @@
 # ==============================================================================
 # ZebraID — .gitignore
-# Keep the public surface small. Research / IP materials stay local.
+# Public surface stays small. Research / IP materials stay local.
 # ==============================================================================
 
 # ── Python / bytecode / caches ────────────────────────────────────────────────
