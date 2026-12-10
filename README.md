@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="assets/branding/zebraid_logo_perfect.png" alt="ZebraID" width="220"/>
+  <img src="assets/branding/readme_logo.png" alt="ZebraID logo" width="420"/>
 </p>
-
-<h1 align="center">ZebraID</h1>
 
 <p align="center">
   <strong>Individual zebra re-identification for conservation monitoring</strong>
